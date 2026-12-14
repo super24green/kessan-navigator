@@ -66,14 +66,30 @@ export function forceLayout(ids: { id: string; group: string }[], edges: GraphEd
       dy[b] += (y / d) * f;
     }
     for (let i = 0; i < nodes.length; i++) {
+      // 分野の中心へ引き寄せる（ばねの力：距離²/k）。端に張り付かないよう枠での切り詰めはしない
       const c = centers.get(nodes[i].group)!;
-      dx[i] += (c.x - nodes[i].x) * 0.05 * k * 0.1;
-      dy[i] += (c.y - nodes[i].y) * 0.05 * k * 0.1;
+      const gx = c.x - nodes[i].x;
+      const gy = c.y - nodes[i].y;
+      const gd = Math.sqrt(gx * gx + gy * gy);
+      dx[i] += (gx * gd) / k * 0.6;
+      dy[i] += (gy * gd) / k * 0.6;
       const d = Math.max(0.01, Math.sqrt(dx[i] * dx[i] + dy[i] * dy[i]));
-      nodes[i].x = Math.min(width - 20, Math.max(20, nodes[i].x + (dx[i] / d) * Math.min(d, temp)));
-      nodes[i].y = Math.min(height - 20, Math.max(20, nodes[i].y + (dy[i] / d) * Math.min(d, temp)));
+      nodes[i].x += (dx[i] / d) * Math.min(d, temp);
+      nodes[i].y += (dy[i] / d) * Math.min(d, temp);
     }
-    temp *= 0.97;
+    temp = Math.max(1, temp * 0.97);
+  }
+  // 全体を表示領域に収まるよう縮尺（縦横比は保つ）
+  const pad = 30;
+  const xs = nodes.map((n) => n.x);
+  const ys = nodes.map((n) => n.y);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const scale = Math.min((width - pad * 2) / Math.max(1, maxX - minX), (height - pad * 2) / Math.max(1, maxY - minY));
+  const offX = (width - (maxX - minX) * scale) / 2;
+  const offY = (height - (maxY - minY) * scale) / 2;
+  for (const n of nodes) {
+    n.x = offX + (n.x - minX) * scale;
+    n.y = offY + (n.y - minY) * scale;
   }
   return nodes;
 }

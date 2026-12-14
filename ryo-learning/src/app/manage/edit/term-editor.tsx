@@ -8,7 +8,7 @@ import { STATUS_LABEL, type LegalSource, type ReviewStatus, type Term } from "@/
 import { createNextYearVersion } from "@/lib/content/lifecycle";
 import { validateTerm } from "@/lib/content/validate";
 import { deleteCustomTerm, saveQuestion, saveTerm } from "@/lib/db/local";
-import { SENSITIVE_NOTICE } from "@/lib/security/sensitive";
+import { SENSITIVE_NOTICE, containsSensitiveData } from "@/lib/security/sensitive";
 import { uuid } from "@/lib/id";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -60,6 +60,7 @@ export function TermEditor() {
     const status: ReviewStatus = t.status === "verified" && !(checkedSources && t.sources.length) ? "unverified" : t.status;
     const next: Term = { ...t, status, custom: true, lastVerified: status === "verified" ? today() : t.lastVerified };
     const issues = validateTerm(next, new Set(content!.terms.map((x) => x.id).concat(next.id))).filter((i) => i.severity === "error");
+    if (containsSensitiveData(`${card.prompt}\n${card.answer}`)) issues.push({ field: "暗記カード", message: "個人情報", severity: "error" } as (typeof issues)[number]);
     if (issues.length) return setErrors(issues.map((i) => (i.message.includes("個人情報") ? SENSITIVE_NOTICE : `${i.field}: ${i.message}`)));
     setErrors([]);
     await saveTerm(next, reason || (isNew ? "新規作成" : "編集"));

@@ -1,4 +1,5 @@
 "use client";
+import { AI_NOT_CONFIGURED, useAiStatus } from "@/hooks/useAiStatus";
 import { useEffect, useRef, useState } from "react";
 import type { Term } from "@/lib/content/types";
 import { AI_DISCLAIMER, TUTOR_MODES, aiErrorMessage, type TutorMode } from "@/lib/ai/shared";
@@ -20,6 +21,7 @@ export interface LearnerContext {
 /** 教材画面から呼び出すAIチューター（会話は端末に保存し、同期される） */
 export function AiTutor({ term, related, learner }: { term: Term; related: Term[]; learner: LearnerContext }) {
   const online = useOnline();
+  const aiOk = useAiStatus();
   const [conv, setConv] = useState<AiConversation | null>(null);
   const [input, setInput] = useState("");
   const [compareId, setCompareId] = useState(related[0]?.id ?? "");
@@ -95,9 +97,14 @@ export function AiTutor({ term, related, learner }: { term: Term; related: Term[
         AIチューター
       </h2>
       <p className="mt-1 text-xs text-muted">{AI_DISCLAIMER}</p>
+      {aiOk === false && (
+        <Notice tone="info" className="mt-2">
+          {AI_NOT_CONFIGURED}
+        </Notice>
+      )}
       <div className="mt-3 flex flex-wrap gap-2">
         {(["simpler", "numbers", "journal", "client"] as TutorMode[]).map((m) => (
-          <Button key={m} variant="secondary" size="sm" disabled={busy} onClick={() => ask(m)}>
+          <Button key={m} variant="secondary" size="sm" disabled={busy || aiOk === false} onClick={() => ask(m)}>
             {TUTOR_MODES[m]}
           </Button>
         ))}
@@ -111,7 +118,7 @@ export function AiTutor({ term, related, learner }: { term: Term; related: Term[
               </option>
             ))}
           </select>
-          <Button variant="secondary" size="sm" disabled={busy} onClick={() => ask("difference")}>
+          <Button variant="secondary" size="sm" disabled={busy || aiOk === false} onClick={() => ask("difference")}>
             との違い
           </Button>
         </div>
@@ -145,7 +152,7 @@ export function AiTutor({ term, related, learner }: { term: Term; related: Term[
           aria-label="AIへの質問"
           className="h-11 flex-1 rounded-2xl border border-subtle surface px-3 text-sm"
         />
-        <Button type="submit" disabled={busy || !input.trim()}>
+        <Button type="submit" disabled={busy || !input.trim() || aiOk === false}>
           送信
         </Button>
       </form>

@@ -31,9 +31,13 @@ export const BASE_SYSTEM = `あなたは日本の税理士事務所の新人職�
 - 実在の顧問先名・個人名・マイナンバー・給与明細などの機密情報は求めず、出てきても繰り返しません。
 - 最終的な判断は根拠資料で確認するよう促します。`;
 
-/** タグに入れるデータから閉じタグ風の文字列を無害化する */
+/** データ用のタグ。外部データ内に現れた場合は区切りの偽装とみなして除去する */
+const DATA_TAGS = ["material", "news", "learner", "answer", "existing", "request", "question", "history", "source"];
+const DATA_TAG_RE = new RegExp(`</?\\s*(${DATA_TAGS.join("|")})\\b[^>]*>`, "gi");
+
+/** タグに入れるデータから、区切りタグ風の文字列（他のデータタグも含む）を無害化する */
 export function quote(tag: string, body: string): string {
-  const safe = body.replace(new RegExp(`</?${tag}[^>]*>`, "gi"), "");
+  const safe = body.replace(DATA_TAG_RE, "").replace(new RegExp(`</?\\s*${tag}\\b[^>]*>`, "gi"), "");
   return `<${tag}>\n${safe}\n</${tag}>`;
 }
 
