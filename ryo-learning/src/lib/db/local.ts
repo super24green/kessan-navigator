@@ -364,3 +364,17 @@ export async function removeOutbox(seqs: number[]) {
 export async function outboxCount(): Promise<number> {
   return (await getDB()).count("outbox");
 }
+
+/** 追加した教材の削除（論理削除。履歴は残り、他端末にも同期される） */
+export async function deleteCustomTerm(termId: string, reason = "削除") {
+  const db = await getDB();
+  const cur = await db.get("terms", termId);
+  if (!cur) return;
+  const now = new Date().toISOString();
+  const tx = db.transaction(["terms", "versions", "outbox"], "readwrite");
+  await tx.objectStore("versions").put(versionOf("term", cur, reason, now));
+  await tx.objectStore("terms").put({ ...cur, deleted: true, version: (cur.version ?? 1) + 1, updatedAt: now, synced: 0 });
+  await tx.objectStore("outbox").add({ table: "terms", key: termId, createdAt: now });
+  await tx.done;
+  notifyChange(["terms", "versions"]);
+}
