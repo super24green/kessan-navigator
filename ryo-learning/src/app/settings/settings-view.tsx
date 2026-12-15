@@ -34,7 +34,7 @@ function Seg<T extends string | number>({ value, options, onChange, label }: { v
           role="radio"
           aria-checked={value === o.v}
           onClick={() => onChange(o.v)}
-          className={`tap flex-1 rounded-lg px-3 py-2 text-sm font-medium ${value === o.v ? "surface shadow-sm text-accent" : "text-muted"}`}
+          className={`tap flex-1 rounded-lg px-2 py-2 text-sm font-medium ${value === o.v ? "surface shadow-sm text-accent" : "text-muted"}`}
         >
           {o.l}
         </button>
@@ -203,7 +203,7 @@ export function SettingsView() {
             <span className="block text-xs font-normal text-muted">高くすると復習の間隔が短くなり、回数が増えます（推奨 90%）。</span>
           </label>
           <div>
-            <p className="mb-2 text-sm font-medium">学習する分野（未選択＝すべて）</p>
+            <p className="mb-2 text-sm font-medium">「今日の学習」に出す分野（未選択＝資格試験以外のすべて）</p>
             <div className="flex flex-wrap gap-2">
               {CATEGORIES.map((c) => {
                 const on = settings.studyCategories.includes(c.id);

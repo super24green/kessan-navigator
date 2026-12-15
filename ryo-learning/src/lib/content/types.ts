@@ -13,6 +13,7 @@ export const CATEGORY_IDS = [
   "consumption",
   "analysis",
   "economy",
+  "lifeins",
 ] as const;
 export type CategoryId = (typeof CATEGORY_IDS)[number];
 
@@ -26,6 +27,8 @@ export interface Category {
   order: number;
   /** UI のアイコン用（絵文字ではなく1文字のラベル） */
   glyph: string;
+  /** 資格試験対策の分野（「今日の学習」とは別枠で、模擬テストを用意する） */
+  exam?: { name: string; passRate: number; note: string };
 }
 
 /** 1=初級 2=中級 3=実務応用 */

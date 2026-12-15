@@ -31,19 +31,29 @@ export function StudyRunner() {
   const shownAt = useRef(0);
   const busy = useRef(false);
 
-  const mode = (params.get("mode") ?? "auto") as StudyMode;
+  /** 目標達成後に「もう1セット」を選んだか（同じ画面のまま次のセットを作る） */
+  const [extraSet, setExtraSet] = useState(0);
+  const urlMode = (params.get("mode") ?? "auto") as StudyMode;
+  const mode: StudyMode = extraSet && urlMode === "auto" ? "more" : urlMode;
   const category = params.get("cat") as CategoryId | null;
   const type = params.get("type") as QuestionType | null;
   const termId = params.get("term");
   const resume = params.get("resume") === "1";
   const modeKey = [mode, category, type, termId].filter(Boolean).join(":");
+  const exam = mode === "exam" && category ? CATS[category]?.exam : undefined;
+  const oneMore = () => {
+    setEmpty(null);
+    setReasons({});
+    setSession(null);
+    setExtraSet((n) => n + 1);
+  };
 
   // セッションの準備（前回の続き or 新規作成）
   useEffect(() => {
     if (!content || !settingsLoaded || session) return;
     (async () => {
       const active = await getActiveSession();
-      if (active && active.position < active.items.length && (resume || active.mode === modeKey)) {
+      if (!extraSet && active && active.position < active.items.length && (resume || active.mode === modeKey)) {
         setSession(active);
         return;
       }
@@ -73,7 +83,7 @@ export function StudyRunner() {
       await saveSession(s);
       setSession({ ...s, synced: 0 });
     })().catch((e) => setError(e instanceof Error ? e.message : String(e)));
-  }, [content, settingsLoaded, session, mode, category, type, termId, resume, modeKey, settings.dailyGoal, settings.studyCategories]);
+  }, [content, settingsLoaded, session, mode, category, type, termId, resume, modeKey, settings.dailyGoal, settings.studyCategories, extraSet]);
 
   const qid = session && session.position < session.items.length ? session.items[session.position] : null;
   const q = qid ? content?.questionMap.get(qid) : undefined;
@@ -134,7 +144,14 @@ export function StudyRunner() {
         </p>
         <p className="font-semibold mb-6">{empty}</p>
         <div className="flex flex-wrap justify-center gap-2">
-          <LinkButton href="/study">学習メニューへ</LinkButton>
+          {mode === "auto" && (
+            <Button onClick={oneMore} data-testid="one-more">
+              もう1セット（{settings.dailyGoal}問）
+            </Button>
+          )}
+          <LinkButton href="/study" variant={mode === "auto" ? "secondary" : "primary"}>
+            学習メニューへ
+          </LinkButton>
           <LinkButton href="/" variant="secondary">
             ホーム
           </LinkButton>
@@ -149,12 +166,22 @@ export function StudyRunner() {
       <div className="py-8 text-center animate-in" data-testid="session-done">
         <Ring value={acc} size={120} stroke={10} label={<span className="text-2xl">{Math.round(acc * 100)}%</span>} />
         <h1 className="mt-4 text-2xl font-bold">おつかれさまでした</h1>
+        {exam && (
+          <p className={`mt-2 font-semibold ${acc >= exam.passRate ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`} data-testid="exam-result">
+            {acc >= exam.passRate ? "合格ライン（目安）に到達しました" : `合格ライン（目安 ${Math.round(exam.passRate * 100)}%）まであと少し。間違えた問題を復習しましょう`}
+          </p>
+        )}
         <p className="text-muted mt-1">
           {session.answered}問に回答・正解 {session.correct}問・{Math.max(1, Math.round(session.durationMs / 60000))}分
         </p>
         <p className="text-sm text-muted mt-3 max-w-sm mx-auto">間違えた問題は短い間隔で、覚えた問題は長い間隔で自動的に復習に出てきます。</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <Button onClick={() => router.push("/")}>ホームへ</Button>
+          {["auto", "more", "category", "type", "weak", "exam"].includes(mode) && (
+            <Button onClick={oneMore} data-testid="one-more">
+              {mode === "exam" ? "もう一度テストする" : "もう1セット"}
+            </Button>
+          )}
+          <Button variant="secondary" onClick={() => router.push("/")}>ホームへ</Button>
           <LinkButton href="/stats" variant="secondary">
             学習分析を見る
           </LinkButton>

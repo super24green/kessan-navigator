@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useApp } from "@/components/providers";
 import { Card, LinkButton, Loading, PageHeader, SectionTitle } from "@/components/ui";
 import { useStats } from "@/hooks/useStats";
-import { CATEGORIES } from "@/lib/content/categories";
+import { CATEGORIES, EXAM_CATEGORIES } from "@/lib/content/categories";
+import { EXAM_SIZE } from "@/lib/learning/plan";
 import { QUESTION_TYPE_LABEL, type QuestionType } from "@/lib/content/types";
 
 const TYPES: QuestionType[] = ["flashcard", "choice", "truefalse", "cloze", "journal", "numeric"];
@@ -29,9 +30,39 @@ export default function StudyMenu() {
         </div>
       </div>
 
+      <SectionTitle>資格試験対策</SectionTitle>
+      <p className="-mt-1 mb-2 text-xs text-muted">「今日の学習」とは別枠です（設定の「「今日の学習」に出す分野」で選んだ場合だけ混ざります）。</p>
+      <div className="grid gap-2">
+        {EXAM_CATEGORIES.map((c) => {
+          const s = stats.categories.find((x) => x.id === c.id)!;
+          return (
+            <Card key={c.id} data-testid={`exam-${c.id}`}>
+              <div className="flex items-center gap-3">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-amber-500/15 text-lg font-bold text-amber-700 dark:text-amber-300">{c.glyph}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">{c.exam!.name}</span>
+                  <span className="block text-xs text-muted">
+                    {s.attempted}/{s.total}問 学習済み・理解度 {Math.round(s.understanding * 100)}%
+                  </span>
+                </span>
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <LinkButton href={`/study/run?mode=category&cat=${c.id}`} variant="secondary" size="sm">
+                  順番に学習
+                </LinkButton>
+                <LinkButton href={`/study/run?mode=exam&cat=${c.id}`} size="sm">
+                  模擬テスト（{EXAM_SIZE}問）
+                </LinkButton>
+              </div>
+              <p className="mt-2 text-[11px] text-muted leading-relaxed">{c.exam!.note}</p>
+            </Card>
+          );
+        })}
+      </div>
+
       <SectionTitle>分野別</SectionTitle>
       <div className="grid gap-2 sm:grid-cols-2">
-        {CATEGORIES.map((c) => {
+        {CATEGORIES.filter((c) => !c.exam).map((c) => {
           const s = stats.categories.find((x) => x.id === c.id)!;
           return (
             <Link key={c.id} href={`/study/run?mode=category&cat=${c.id}`} className="card tap flex items-center gap-3 p-3">

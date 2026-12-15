@@ -8,9 +8,10 @@ import * as corporate from "./data/corporate";
 import * as consumption from "./data/consumption";
 import * as analysis from "./data/analysis";
 import * as economy from "./data/economy";
+import * as lifeins from "./data/lifeins";
 
 export * from "./types";
-export { CATEGORIES, CATEGORY_MAP, TOTAL_TARGET } from "./categories";
+export { CATEGORIES, CATEGORY_MAP, EXAM_CATEGORIES, TOTAL_TARGET } from "./categories";
 
 const MODULES: Record<CategoryId, { terms: Term[]; questions: Question[] }> = {
   nencho,
@@ -22,6 +23,7 @@ const MODULES: Record<CategoryId, { terms: Term[]; questions: Question[] }> = {
   consumption,
   analysis,
   economy,
+  lifeins,
 };
 
 /** 同梱の初期教材（不変）。利用者の追加・編集分は content-store で重ね合わせる。 */

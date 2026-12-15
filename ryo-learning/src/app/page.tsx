@@ -63,8 +63,8 @@ export default function HomePage() {
         </div>
       </Card>
 
-      <LinkButton href={resumable ? "/study/run?resume=1" : "/study/run?mode=auto"} size="lg" className="w-full" data-testid="start-study">
-        {resumable ? `前回の続きから（${active!.position + 1}/${active!.items.length}問目）` : "学習開始"}
+      <LinkButton href={resumable ? "/study/run?resume=1" : done >= goal ? "/study/run?mode=more" : "/study/run?mode=auto"} size="lg" className="w-full" data-testid="start-study">
+        {resumable ? `前回の続きから（${active!.position + 1}/${active!.items.length}問目）` : done >= goal ? `もう1セット（${goal}問）` : "学習開始"}
       </LinkButton>
       {resumable && (
         <Link href="/study/run?mode=auto" className="block text-center text-sm text-muted -mt-2" onClick={() => undefined}>
