@@ -1,0 +1,40 @@
+# RYO LEARNING：通知の定期送信（Vercel Hobby プランは Cron が1日1回までのため、30分ごとの呼び出しをここで行う）
+# 使うには、リポジトリの Settings → Secrets and variables → Actions に次の2つを登録する：
+#   RYO_SITE_URL     … 公開URL（例 https://ryo-learning-xxxx.vercel.app）
+#   RYO_CRON_SECRET  … Vercel に設定した CRON_SECRET と同じ値
+# 未登録の間は何もせずに終了する。
+name: ryo-learning-notify
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ryo-learning-notify
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 通知APIを呼び出す
+        env:
+          SITE_URL: ${{ secrets.RYO_SITE_URL }}
+          CRON_SECRET: ${{ secrets.RYO_CRON_SECRET }}
+        run: |
+          if [ -z "$SITE_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "RYO_SITE_URL / RYO_CRON_SECRET が未登録のためスキップします"
+            exit 0
+          fi
+          code=$(curl -sS -o /tmp/res.json -w '%{http_code}' --max-time 120 \
+            -H "Authorization: Bearer ${CRON_SECRET}" "${SITE_URL%/}/api/cron/notify")
+          cat /tmp/res.json; echo
+          case "$code" in
+            200) echo "送信完了" ;;
+            503) echo "サーバーの通知設定（VAPID鍵・Supabase）が未設定のためスキップ" ;;
+            *) echo "失敗：HTTP $code"; exit 1 ;;
+          esac

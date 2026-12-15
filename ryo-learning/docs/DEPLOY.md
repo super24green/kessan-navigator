@@ -51,17 +51,25 @@ Console 側で月額の利用上限（Spend limit）を設定しておくこと�
 | `AI_RATE_LIMIT_PER_HOUR` | `30` |
 | `NEWS_FEEDS` | 任意（フィードURLが変わった場合の上書き） |
 
-3. デプロイ。`vercel.json` の Cron が自動登録されます：
+3. デプロイ。`vercel.json` の Cron が自動登録されます（Hobby プランで動く設定です）：
 
 | パス | スケジュール（UTC） | 日本時間 | 内容 |
 |---|---|---|---|
 | `/api/cron/news` | `40 22 * * *` | 毎日 7:40 | ニュース3本の取得・解説生成（AI 使用） |
-| `/api/cron/notify` | `*/30 * * * *` | 30分ごと | 各利用者の設定時刻を過ぎた通知を1日1回送信 |
 | `/api/cron/law-watch` | `10 0 * * 1` | 月曜 9:10 | 国税庁等の新着から法改正候補を抽出 |
 
-> **Hobby プランの制限**：Hobby では Cron は1日1回までです。30分ごとの通知には Pro プランが必要です。
-> Hobby のままにする場合は `vercel.json` の notify を削除し、外部のスケジューラ（例：GitHub Actions の `schedule`）から
-> `curl -H "Authorization: Bearer $CRON_SECRET" https://<ドメイン>/api/cron/notify` を30分ごとに呼び出してください。
+> Hobby プランでは Cron の実行時刻に最大1時間程度のずれがあります（ニュースは日本時間 7〜8時台に届きます）。
+
+**通知の定期送信（30分ごと）**は、Hobby プランでは Vercel の Cron を使えないため、GitHub Actions（`.github/workflows/ryo-learning-notify.yml`）から呼び出します。
+
+1. GitHub のリポジトリ → **Settings → Secrets and variables → Actions → New repository secret** で次を登録：
+   - `RYO_SITE_URL`：公開URL（例 `https://ryo-learning-xxxx.vercel.app`）
+   - `RYO_CRON_SECRET`：Vercel に設定した `CRON_SECRET` と同じ値
+2. **Actions** タブ →「ryo-learning-notify」→「Run workflow」で手動実行し、成功することを確認。
+3. 以後30分ごとに自動実行されます（GitHub 側の混雑で数分〜数十分遅れることがあります。通知は設定時刻から90分以内なら送信）。
+   未登録の間は何もせずに終了します。GitHub Actions は1回ごとに1分単位で数えるため、プライベートリポジトリでは月に約1,440分を使います（無料枠は月2,000分。公開リポジトリは無料）。他のワークフローと合わせて無料枠を超えそうな場合は、ワークフローの `cron` を `"0,30 22-23,0-10 * * *"`（日本時間 7〜19時台のみ）などに絞ってください。
+
+> **Pro プランの場合**：GitHub Actions の代わりに `vercel.json` の `crons` に `{ "path": "/api/cron/notify", "schedule": "*/30 * * * *" }` を追加しても構いません（その場合は GitHub Actions のワークフローを無効にしてください）。
 
 4. 動作確認：
    - `https://<ドメイン>/api/health` → `{"ok":true,"supabase":true,"ai":true,"push":true,"cron":true}`（値は設定の有無のみ）
