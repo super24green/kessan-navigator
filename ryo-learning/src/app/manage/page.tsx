@@ -1,4 +1,5 @@
 "use client";
+import { useAiAvailability } from "@/hooks/useAiStatus";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useApp } from "@/components/providers";
@@ -259,13 +260,7 @@ function GenerateTab({ onDone }: { onDone: () => void }) {
   const [level, setLevel] = useState<"" | "1" | "2" | "3">("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
-  const [aiOk, setAiOk] = useState<boolean | null>(null);
-  useEffect(() => {
-    fetch("/api/ai/status")
-      .then((r) => r.json())
-      .then((j) => setAiOk(!!j.configured))
-      .catch(() => setAiOk(false));
-  }, []);
+  const { reason: aiReason } = useAiAvailability();
   return (
     <form
       className="space-y-3"
@@ -285,7 +280,7 @@ function GenerateTab({ onDone }: { onDone: () => void }) {
         }
       }}
     >
-      {aiOk === false && <Notice tone="warn">AI機能は未設定です（サーバーに ANTHROPIC_API_KEY が必要です）。教材は「教材を追加」から手動で作成できます。</Notice>}
+      {aiReason && <Notice tone="warn">{aiReason}教材は「教材を追加」から手動で作成できます。</Notice>}
       <Notice>AIで10件の教材案を作ります。生成結果は「確認待ち」に入り、あなたが内容と根拠資料を確認して承認するまで学習には出ません。API利用料金が発生します。</Notice>
       <label className="block text-sm">
         分野
@@ -310,7 +305,7 @@ function GenerateTab({ onDone }: { onDone: () => void }) {
           <option value="3">実務応用</option>
         </select>
       </label>
-      <Button type="submit" disabled={busy || !online || !topic.trim() || aiOk === false} className="w-full">
+      <Button type="submit" disabled={busy || !online || !topic.trim() || aiReason !== null} className="w-full">
         {busy ? "生成中…（1〜2分かかることがあります）" : "10件の教材案を生成"}
       </Button>
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}

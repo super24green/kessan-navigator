@@ -4,12 +4,13 @@ import { addReview } from "../db/local";
 import type { ContentReview } from "../db/schema";
 import { uuid } from "../id";
 import { aiErrorMessage } from "./shared";
+import { aiHeaders } from "./access-client";
 
 /** AI教材生成を呼び出し、結果を「確認待ち」として承認キューに登録する（教材には直接反映しない） */
 export async function generateToReview(input: { category: CategoryId; topic: string; level?: 1 | 2 | 3; count?: number; existingTerms: string[]; kind?: ContentReview["kind"]; sourceUrl?: string }) {
   const res = await fetch("/api/ai/generate", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: aiHeaders(),
     body: JSON.stringify({ category: input.category, topic: input.topic, level: input.level, count: input.count ?? 10, existingTerms: input.existingTerms.slice(0, 400) }),
   });
   const j = await res.json().catch(() => ({}));

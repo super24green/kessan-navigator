@@ -1,4 +1,5 @@
 "use client";
+import { aiHeaders } from "@/lib/ai/access-client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -9,7 +10,7 @@ import { useOnline } from "@/hooks/useOnline";
 import { CATEGORY_MAP } from "@/lib/content/categories";
 import { LEVEL_LABEL, type Grade, type SimulationQuestion } from "@/lib/content/types";
 import { aiErrorMessage } from "@/lib/ai/shared";
-import { AI_NOT_CONFIGURED, useAiStatus } from "@/hooks/useAiStatus";
+import { useAiAvailability } from "@/hooks/useAiStatus";
 import type { Evaluation } from "@/lib/ai/schemas";
 import { getDeviceId, recordReview } from "@/lib/db/local";
 import { containsSensitiveData } from "@/lib/security/sensitive";
@@ -50,7 +51,8 @@ export function Practice() {
 
 function SimulationRunner({ q, onDone, scheduler }: { q: SimulationQuestion; onDone: () => void; scheduler: { retention?: number } }) {
   const online = useOnline();
-  const aiOk = useAiStatus();
+  const { status: aiStatus, reason: aiReason } = useAiAvailability();
+  const aiOk = aiStatus === undefined ? null : aiReason === null;
   const [answer, setAnswer] = useState("");
   const [revealed, setRevealed] = useState(false);
   const [checked, setChecked] = useState<boolean[]>(q.keyPoints.map(() => false));
@@ -67,7 +69,7 @@ function SimulationRunner({ q, onDone, scheduler }: { q: SimulationQuestion; onD
     try {
       const res = await fetch("/api/ai/evaluate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: aiHeaders(),
         body: JSON.stringify({ questionId: q.id, answer, ...(q.custom ? { scenario: q.scenario, prompt: q.prompt, keyPoints: q.keyPoints, modelAnswer: q.modelAnswer } : {}) }),
       });
       const j = await res.json();
@@ -115,7 +117,7 @@ function SimulationRunner({ q, onDone, scheduler }: { q: SimulationQuestion; onD
         />
         <p className="text-right text-xs text-muted">{answer.length}/4000</p>
       </div>
-      {!revealed && aiOk === false && <Notice tone="info">{AI_NOT_CONFIGURED}模範解答での自己採点は使えます。</Notice>}
+      {!revealed && aiOk === false && <Notice tone="info">{aiReason}模範解答での自己採点は使えます。</Notice>}
       {!revealed && (
         <div className="grid grid-cols-2 gap-2">
           <Button onClick={evaluate} disabled={busy || answer.trim().length < 10 || aiOk === false}>

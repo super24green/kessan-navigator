@@ -16,6 +16,10 @@ export function aiErrorMessage(code: string | undefined, fallback?: string): str
   switch (code) {
     case "not_configured":
       return "AI機能は未設定です（サーバーに ANTHROPIC_API_KEY が設定されていません）。教材と根拠資料で学習を続けられます。";
+    case "access_code":
+      return "AIアクセスコードが違うか、未入力です。「設定」→「AI」で入力してください。";
+    case "access_code_not_set":
+      return "AI機能を使うには、サーバー（Vercel）に AI_ACCESS_CODE の設定が必要です。";
     case "rate_limited":
       return "AIの利用回数の上限に達しました。しばらく時間をおいてから再度お試しください。";
     case "unauthorized":

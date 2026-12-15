@@ -45,6 +45,7 @@ Console 側で月額の利用上限（Spend limit）を設定しておくこと�
 | `SUPABASE_SERVICE_ROLE_KEY` | （service_role key・Sensitive） |
 | `ANTHROPIC_API_KEY` | （任意・Sensitive） |
 | `ANTHROPIC_MODEL` | 空欄（既定 `claude-opus-5-5`） |
+| `AI_ACCESS_CODE` | Supabase を使わない場合は必須。長いランダムな文字列（各端末の「設定 → AI」で同じ値を入力） |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | 手順2の値 |
 | `CRON_SECRET` | `openssl rand -hex 32` の出力 |
 | `NEXT_PUBLIC_SITE_URL` | `https://<本番ドメイン>` |

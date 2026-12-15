@@ -11,6 +11,8 @@ import { buildReminderIcs } from "@/lib/notify/ics";
 import { publicConfig } from "@/lib/config";
 import { PUSH_FLAG } from "@/components/local-notifier";
 import { signOut } from "@/lib/account";
+import { getAccessCode, setAccessCode, aiHeaders } from "@/lib/ai/access-client";
+import { useAiAvailability } from "@/hooks/useAiStatus";
 
 const input = "rounded-xl border border-subtle surface px-3 py-2";
 
@@ -61,6 +63,21 @@ export function SettingsView() {
   const [deleteText, setDeleteText] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const cloud = sync.mode === "cloud";
+  const { status: aiStatus, reason: aiReason } = useAiAvailability();
+  const [codeInput, setCodeInput] = useState("");
+  const [aiMsg, setAiMsg] = useState<{ tone: "ok" | "error" | "info"; text: string } | null>(null);
+
+  async function saveAccessCode() {
+    setAccessCode(codeInput);
+    setCodeInput("");
+    if (!codeInput.trim()) return setAiMsg({ tone: "info", text: "この端末のアクセスコードを削除しました。" });
+    // 正しいかどうかを、AIを呼ばずに確認する（コードが違えば 401、正しければ入力不正の 400）
+    const r = await fetch("/api/ai/evaluate", { method: "POST", headers: aiHeaders(), body: "{}" }).catch(() => null);
+    if (!r) return setAiMsg({ tone: "info", text: "保存しました（オフラインのため確認はしていません）。" });
+    if (r.status === 401) setAiMsg({ tone: "error", text: "アクセスコードが違います。Vercel に設定した AI_ACCESS_CODE と同じ文字を入力してください。" });
+    else if (r.status === 400) setAiMsg({ tone: "ok", text: "アクセスコードを確認しました。この端末で AI 機能が使えます。" });
+    else setAiMsg({ tone: "info", text: "保存しました。" + ((await r.json().catch(() => ({})))?.message ?? "") });
+  }
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- ブラウザ環境の判定はマウント後にしか行えない
@@ -235,6 +252,41 @@ export function SettingsView() {
           />
         </Card>
       </section>
+
+      {aiStatus?.needsCode && (
+        <section aria-labelledby="s-ai">
+          <SectionTitle>
+            <span id="s-ai">AI</span>
+          </SectionTitle>
+          <Card className="space-y-3">
+            <p className="text-sm">
+              ログイン機能を使わない公開環境では、AI 機能（有料の API）を使える人を限定するため、アクセスコードが必要です。Vercel に設定した <code>AI_ACCESS_CODE</code> と同じ文字を入力してください。コードはこの端末だけに保存されます。
+            </p>
+            <p className="text-sm">状態：{aiReason ? <span className="text-amber-700 dark:text-amber-300">{aiReason}</span> : <span className="text-emerald-600">使えます</span>}</p>
+            <div className="flex gap-2">
+              <input
+                type="password"
+                autoComplete="off"
+                aria-label="AIアクセスコード"
+                placeholder={getAccessCode() ? "入力済み（変更する場合のみ入力）" : "アクセスコード"}
+                value={codeInput}
+                onChange={(e) => setCodeInput(e.target.value)}
+                maxLength={200}
+                className={`${input} flex-1`}
+              />
+              <Button onClick={saveAccessCode} disabled={!codeInput.trim()} data-testid="save-access-code">
+                保存
+              </Button>
+            </div>
+            {getAccessCode() && (
+              <button type="button" className="text-sm text-muted underline" onClick={() => { setAccessCode(""); setAiMsg({ tone: "info", text: "この端末のアクセスコードを削除しました。" }); }}>
+                この端末のコードを削除
+              </button>
+            )}
+            {aiMsg && <Notice tone={aiMsg.tone}>{aiMsg.text}</Notice>}
+          </Card>
+        </section>
+      )}
 
       <section aria-labelledby="s-notify">
         <SectionTitle>

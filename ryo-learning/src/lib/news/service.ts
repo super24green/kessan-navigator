@@ -73,13 +73,13 @@ export async function explain(c: Candidate) {
 }
 
 /** 今日の3件を作る（AI未設定なら解説なし） */
-export async function buildDailyNews(f: Fetch = fetch, now = new Date(), count = 3): Promise<{ articles: NewsArticle[]; errors: string[] }> {
+export async function buildDailyNews(f: Fetch = fetch, now = new Date(), count = 3, opts: { explain?: boolean } = {}): Promise<{ articles: NewsArticle[]; errors: string[] }> {
   const { items, errors } = await collectCandidates(f, now);
   const picked = items.slice(0, count);
   const articles: NewsArticle[] = [];
   for (const c of picked) {
     let explainer: NewsArticle["explainer"] = null;
-    if (isAiConfigured()) {
+    if (isAiConfigured() && opts.explain !== false) {
       try {
         explainer = await explain(c);
       } catch (e) {

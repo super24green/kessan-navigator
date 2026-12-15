@@ -1,4 +1,5 @@
 "use client";
+import { aiHeaders } from "@/lib/ai/access-client";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useApp } from "@/components/providers";
@@ -17,7 +18,7 @@ export default function NewsPage() {
   const load = useCallback(async () => {
     setState((s) => ({ ...s, loading: true, error: null }));
     try {
-      const res = await fetch("/api/news", { cache: "no-store" });
+      const res = await fetch("/api/news", { cache: "no-store", headers: aiHeaders() });
       const j = await res.json();
       if (!res.ok) throw new Error(j.message ?? "取得に失敗しました");
       await cacheNews(j.articles);
