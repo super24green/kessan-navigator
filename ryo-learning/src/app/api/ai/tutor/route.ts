@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { SEED_TERM_MAP } from "@/lib/content";
 import { CATEGORY_IDS, type Term } from "@/lib/content/types";
-import { TUTOR_MODES } from "@/lib/ai/shared";
+import { TUTOR_MODES, MODE_INSTRUCTION, describeTerm as describe } from "@/lib/ai/shared";
 import { aiGuard } from "@/lib/ai/guard";
 import { BASE_SYSTEM, quote, streamText } from "@/lib/ai/server";
 import { containsSensitiveData } from "@/lib/security/sensitive";
@@ -27,22 +27,6 @@ const Body = z.object({
   history: z.array(z.object({ role: z.enum(["user", "assistant"]), content: str(6000) })).max(6).default([]),
   learner: z.object({ answers: z.number().int().min(0).max(1e6), wrong: z.number().int().min(0).max(1e6), recentMistakes: z.array(str(500)).max(3) }).default({ answers: 0, wrong: 0, recentMistakes: [] }),
 });
-
-const MODE_INSTRUCTION: Record<keyof typeof TUTOR_MODES, string> = {
-  simpler: "専門用語をできるだけ使わず、中学生にもわかる言葉と身近なたとえで説明してください。",
-  numbers: "具体的な金額を置いた計算例を2つ示し、計算の手順を1行ずつ説明してください。",
-  journal: "この用語に関係する典型的な取引を1〜2つ挙げ、仕訳（借方・貸方・金額・消費税区分）と前提条件を示して説明してください。",
-  difference: "比較対象の用語との違いを、目的・対象・計算・実務の場面の観点で表形式に近い箇条書きで整理してください。",
-  client: "税理士事務所の職員が顧問先の社長に口頭で説明する想定で、専門用語を避けた丁寧な説明文（200〜400字）を作り、最後に伝え方の注意点を添えてください。",
-  free: "利用者の質問に答えてください。",
-};
-
-function describe(t: Pick<Term, "term" | "reading" | "summary" | "detail" | "purpose" | "example" | "usage" | "pitfalls" | "fiscalYear" | "sources">) {
-  return [
-    `用語：${t.term}（${t.reading}）`, `定義：${t.summary}`, `解説：${t.detail}`, `目的：${t.purpose}`, `例：${t.example}`, `実務：${t.usage}`,
-    `注意点：${t.pitfalls}`, `適用年度：${t.fiscalYear ?? "年度共通"}`, `根拠資料：${t.sources.map((s) => `${s.title} ${s.url}`).join(" / ") || "なし"}`,
-  ].join("\n");
-}
 
 export async function POST(req: Request) {
   const guard = await aiGuard(req);

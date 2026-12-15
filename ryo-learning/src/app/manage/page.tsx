@@ -11,7 +11,9 @@ import type { ContentReview } from "@/lib/db/schema";
 import { CATEGORIES, CATEGORY_MAP } from "@/lib/content/categories";
 import { detectStale } from "@/lib/content/lifecycle";
 import { LEVEL_LABEL, QUESTION_TYPE_LABEL, type CategoryId } from "@/lib/content/types";
-import { generateToReview } from "@/lib/ai/client-generate";
+import { generateToReview, importGeneratedToReview } from "@/lib/ai/client-generate";
+import { generatePrompt } from "@/lib/ai/handoff";
+import { AiHandoff } from "@/components/ai-handoff";
 import { containsSensitiveData, SENSITIVE_NOTICE } from "@/lib/security/sensitive";
 
 type Tab = "queue" | "stale" | "generate" | "custom";
@@ -260,55 +262,109 @@ function GenerateTab({ onDone }: { onDone: () => void }) {
   const [level, setLevel] = useState<"" | "1" | "2" | "3">("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
-  const { reason: aiReason } = useAiAvailability();
+  const { status: aiStatus, reason: aiReason } = useAiAvailability();
+  /** API が使えないときは Claude・ChatGPT アプリで作って貼り付ける（追加料金なし） */
+  const handoffMode = aiStatus !== undefined && aiReason !== null;
+  const [prompt, setPrompt] = useState<string | null>(null);
+  const [pasted, setPasted] = useState("");
+  const COUNT = handoffMode ? 5 : 10;
   return (
-    <form
-      className="space-y-3"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setMsg(null);
-        if (containsSensitiveData(topic)) return setMsg({ tone: "error", text: SENSITIVE_NOTICE });
-        setBusy(true);
-        try {
-          const r = await generateToReview({ category, topic, level: level ? (Number(level) as 1 | 2 | 3) : undefined, count: 10, existingTerms: content?.terms.map((t) => t.term) ?? [] });
-          setMsg({ tone: "ok", text: `${r.count}件の教材案を作成しました。確認待ちに追加しています。` });
-          setTimeout(onDone, 1200);
-        } catch (err) {
-          setMsg({ tone: "error", text: (err as Error).message });
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      {aiReason && <Notice tone="warn">{aiReason}教材は「教材を追加」から手動で作成できます。</Notice>}
-      <Notice>AIで10件の教材案を作ります。生成結果は「確認待ち」に入り、あなたが内容と根拠資料を確認して承認するまで学習には出ません。API利用料金が発生します。</Notice>
-      <label className="block text-sm">
-        分野
-        <select value={category} onChange={(e) => setCategory(e.target.value as CategoryId)} className="mt-1 h-11 w-full rounded-xl border border-subtle surface px-3">
-          {CATEGORIES.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="block text-sm">
-        テーマ
-        <input value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={200} required placeholder="例：役員給与の実務ポイント" className="mt-1 h-11 w-full rounded-xl border border-subtle surface px-3" />
-      </label>
-      <label className="block text-sm">
-        難易度
-        <select value={level} onChange={(e) => setLevel(e.target.value as typeof level)} className="mt-1 h-11 w-full rounded-xl border border-subtle surface px-3">
-          <option value="">混在</option>
-          <option value="1">初級</option>
-          <option value="2">中級</option>
-          <option value="3">実務応用</option>
-        </select>
-      </label>
-      <Button type="submit" disabled={busy || !online || !topic.trim() || aiReason !== null} className="w-full">
-        {busy ? "生成中…（1〜2分かかることがあります）" : "10件の教材案を生成"}
-      </Button>
+    <div className="space-y-3">
+      <form
+        className="space-y-3"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setMsg(null);
+          if (containsSensitiveData(topic)) return setMsg({ tone: "error", text: SENSITIVE_NOTICE });
+          const lv = level ? (Number(level) as 1 | 2 | 3) : undefined;
+          if (handoffMode) {
+            setPrompt(generatePrompt({ category, topic, level: lv, count: COUNT, existing: content?.terms.filter((t) => t.category === category).map((t) => t.term) ?? [] }));
+            return;
+          }
+          setBusy(true);
+          try {
+            const r = await generateToReview({ category, topic, level: lv, count: COUNT, existingTerms: content?.terms.map((t) => t.term) ?? [] });
+            setMsg({ tone: "ok", text: `${r.count}件の教材案を作成しました。確認待ちに追加しています。` });
+            setTimeout(onDone, 1200);
+          } catch (err) {
+            setMsg({ tone: "error", text: (err as Error).message });
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {handoffMode ? (
+          <Notice>
+            お使いの Claude / ChatGPT アプリで{COUNT}件の教材案を作ります（追加料金なし）。①依頼文を作ってアプリで開く ②返ってきた回答を下に貼り付ける ③「確認待ち」に登録、の順です。承認するまで学習には出ません。
+          </Notice>
+        ) : (
+          <Notice>AIで10件の教材案を作ります。生成結果は「確認待ち」に入り、あなたが内容と根拠資料を確認して承認するまで学習には出ません。API利用料金が発生します。</Notice>
+        )}
+        <label className="block text-sm">
+          分野
+          <select value={category} onChange={(e) => setCategory(e.target.value as CategoryId)} className="mt-1 h-11 w-full rounded-xl border border-subtle surface px-3">
+            {CATEGORIES.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block text-sm">
+          テーマ
+          <input value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={200} required placeholder="例：役員給与の実務ポイント" className="mt-1 h-11 w-full rounded-xl border border-subtle surface px-3" />
+        </label>
+        <label className="block text-sm">
+          難易度
+          <select value={level} onChange={(e) => setLevel(e.target.value as typeof level)} className="mt-1 h-11 w-full rounded-xl border border-subtle surface px-3">
+            <option value="">混在</option>
+            <option value="1">初級</option>
+            <option value="2">中級</option>
+            <option value="3">実務応用</option>
+          </select>
+        </label>
+        <Button type="submit" disabled={busy || aiStatus === undefined || (!handoffMode && !online) || !topic.trim()} className="w-full">
+          {handoffMode ? "① AIアプリ用の依頼文を作る" : busy ? "生成中…（1〜2分かかることがあります）" : "10件の教材案を生成"}
+        </Button>
+      </form>
+      {handoffMode && prompt && (
+        <>
+          <AiHandoff prompt={prompt} title="② AIアプリで開く" />
+          <label className="block text-sm font-semibold">
+            ③ AIの回答を貼り付け
+            <textarea
+              value={pasted}
+              onChange={(e) => setPasted(e.target.value)}
+              rows={6}
+              maxLength={200000}
+              placeholder="AIの回答（JSON）をそのまま貼り付けてください"
+              className="mt-1 w-full rounded-xl border border-subtle surface p-2 text-xs font-normal"
+            />
+          </label>
+          <Button
+            type="button"
+            className="w-full"
+            disabled={busy || !pasted.trim()}
+            onClick={async () => {
+              setMsg(null);
+              setBusy(true);
+              try {
+                const r = await importGeneratedToReview(pasted, { category, topic, terms: content?.terms ?? [], count: 20 });
+                setMsg({ tone: "ok", text: `${r.count}件の教材案を確認待ちに追加しました。内容と根拠資料を確認して承認してください。` });
+                setPasted("");
+                setTimeout(onDone, 1500);
+              } catch (err) {
+                setMsg({ tone: "error", text: (err as Error).message });
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            確認待ちに登録
+          </Button>
+        </>
+      )}
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
-    </form>
+    </div>
   );
 }

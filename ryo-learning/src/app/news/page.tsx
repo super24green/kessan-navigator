@@ -9,6 +9,9 @@ import { useLive } from "@/hooks/useLive";
 import { cacheNews, getCachedNews } from "@/lib/db/local";
 import type { NewsArticle } from "@/lib/db/schema";
 import { generateToReview } from "@/lib/ai/client-generate";
+import { useAiAvailability } from "@/hooks/useAiStatus";
+import { AiHandoff } from "@/components/ai-handoff";
+import { newsPrompt } from "@/lib/ai/handoff";
 
 export default function NewsPage() {
   const online = useOnline();
@@ -65,6 +68,10 @@ function Article({ a }: { a: NewsArticle }) {
   const online = useOnline();
   const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState(false);
+  const { status: aiStatus, reason: aiReason } = useAiAvailability();
+  /** API 未設定時は Claude・ChatGPT アプリに解説を頼む（追加料金なし） */
+  const handoffMode = aiStatus !== undefined && aiReason !== null;
   const e = a.explainer;
   return (
     <Card id={a.id} className="animate-in scroll-mt-20">
@@ -107,7 +114,14 @@ function Article({ a }: { a: NewsArticle }) {
           {!a.sample && <p className="text-xs text-muted">AIによる参考解説です。数値・内容は原文で確認してください。</p>}
         </div>
       ) : (
-        <p className="mt-2 text-sm text-muted">解説は未作成です（AI機能が未設定、または生成に失敗しました）。原文と関連用語で確認しましょう。</p>
+        <div className="mt-2 space-y-2">
+          <p className="text-sm text-muted">{handoffMode && !a.sample ? "解説は、お使いの Claude / ChatGPT アプリで読めます（追加料金なし）。" : "解説は未作成です（AI機能が未設定、または生成に失敗しました）。原文と関連用語で確認しましょう。"}</p>
+          {handoffMode && !a.sample && (ask ? <AiHandoff prompt={newsPrompt(a)} title="AIアプリで解説を読む" /> : (
+            <Button size="sm" onClick={() => setAsk(true)}>
+              AIアプリで解説してもらう
+            </Button>
+          ))}
+        </div>
       )}
       {a.relatedTermIds.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-1.5">
@@ -121,7 +135,8 @@ function Article({ a }: { a: NewsArticle }) {
           })}
         </div>
       )}
-      {!a.sample && (
+      {!a.sample && handoffMode && <p className="mt-3 text-xs text-muted">この記事を教材にするときは、「教材管理 → AI教材生成」のテーマに見出しを入れてください。</p>}
+      {!a.sample && !handoffMode && (
         <div className="mt-3">
           <Button
             size="sm"

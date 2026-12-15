@@ -1,3 +1,4 @@
+import type { Term } from "../content/types";
 /** AIチューターの説明モード（クライアント・サーバー共通） */
 export const TUTOR_MODES = {
   simpler: "もっとやさしく",
@@ -38,3 +39,21 @@ export function aiErrorMessage(code: string | undefined, fallback?: string): str
       return fallback ?? "AIの呼び出しに失敗しました。";
   }
 }
+
+/** 説明モードごとの指示（API・外部AIアプリ共通） */
+export const MODE_INSTRUCTION: Record<keyof typeof TUTOR_MODES, string> = {
+  simpler: "専門用語をできるだけ使わず、中学生にもわかる言葉と身近なたとえで説明してください。",
+  numbers: "具体的な金額を置いた計算例を2つ示し、計算の手順を1行ずつ説明してください。",
+  journal: "この用語に関係する典型的な取引を1〜2つ挙げ、仕訳（借方・貸方・金額・消費税区分）と前提条件を示して説明してください。",
+  difference: "比較対象の用語との違いを、目的・対象・計算・実務の場面の観点で表形式に近い箇条書きで整理してください。",
+  client: "税理士事務所の職員が顧問先の社長に口頭で説明する想定で、専門用語を避けた丁寧な説明文（200〜400字）を作り、最後に伝え方の注意点を添えてください。",
+  free: "利用者の質問に答えてください。",
+};
+
+export function describeTerm(t: Pick<Term, "term" | "reading" | "summary" | "detail" | "purpose" | "example" | "usage" | "pitfalls" | "fiscalYear" | "sources">) {
+  return [
+    `用語：${t.term}（${t.reading}）`, `定義：${t.summary}`, `解説：${t.detail}`, `目的：${t.purpose}`, `例：${t.example}`, `実務：${t.usage}`,
+    `注意点：${t.pitfalls}`, `適用年度：${t.fiscalYear ?? "年度共通"}`, `根拠資料：${t.sources.map((s) => `${s.title} ${s.url}`).join(" / ") || "なし"}`,
+  ].join("\n");
+}
+
