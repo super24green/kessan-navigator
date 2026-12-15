@@ -1,4 +1,5 @@
 "use client";
+import { Furi } from "@/components/furigana";
 import { useState } from "react";
 import { TAX_CATEGORIES, type Grade, type JournalQuestion, type TaxCategory } from "@/lib/content/types";
 import { gradeJournal, type JournalLineInput, type JournalResult } from "@/lib/learning/grading";
@@ -38,17 +39,17 @@ export function JournalView({ q, onAnswered, intervals, termName }: { q: Journal
 
   return (
     <div>
-      <p className="text-lg font-semibold leading-relaxed">{q.prompt}</p>
+      <p className="text-lg font-semibold leading-relaxed"><Furi text={q.prompt} /></p>
       <div className="mt-3 rounded-2xl surface-2 px-4 py-3 text-sm space-y-2">
         <p>
           <span className="font-semibold">取引の背景：</span>
-          {q.background}
+          <Furi text={q.background} />
         </p>
         <div>
           <span className="font-semibold">前提条件：</span>
           <ul className="list-disc pl-5">
             {q.assumptions.map((a) => (
-              <li key={a}>{a}</li>
+              <li key={a}><Furi text={a} /></li>
             ))}
           </ul>
         </div>

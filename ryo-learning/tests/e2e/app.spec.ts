@@ -197,6 +197,22 @@ test.describe("スマートフォン", () => {
     await expect(page.getByText(/^1\/30/)).toBeVisible();
   });
 
+  test("ふりがな：難しい言葉に読みが付き、自分で読みを追加・非表示にできる", async ({ page }) => {
+    await page.goto("/settings");
+    const box = page.getByTestId("furigana-settings");
+    await expect(box.locator("rt", { hasText: "あんぶん" })).toBeVisible();
+    await page.getByLabel("読みを追加する言葉").fill("算入");
+    await page.getByLabel("読み", { exact: true }).fill("サンニュウ");
+    await box.getByRole("button", { name: "追加" }).click();
+    await expect(box.getByText("「算入（さんにゅう）」を追加しました。")).toBeVisible();
+    await expect(box.locator("p rt", { hasText: "さんにゅう" })).toBeVisible();
+    await box.getByRole("radio", { name: "なし" }).click();
+    await expect(box.locator("p rt")).toHaveCount(0);
+    await box.getByRole("radio", { name: "最初の1回" }).click();
+    await page.goto("/term/li-shikumi");
+    await expect(page.locator("rt").first()).toBeVisible();
+  });
+
   test("セキュリティヘッダー", async ({ request }) => {
     const r = await request.get("/");
     const h = r.headers();

@@ -1,4 +1,5 @@
 "use client";
+import { Furi } from "@/components/furigana";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "@/components/providers";
@@ -116,26 +117,26 @@ export function TermDetail({ id }: { id: string }) {
       <div className="card mt-4 px-4 py-1">
         {view.showingPrevious ? (
           <Field label={`改正前（${view.year}年）の内容`}>
-            <span className="rounded bg-amber-500/12 px-1">{view.previousSummary}</span>
-            <span className="block mt-2 text-sm text-muted">現行（{term.fiscalYear}年）：{term.summary}</span>
+            <span className="rounded bg-amber-500/12 px-1"><Furi text={view.previousSummary} /></span>
+            <span className="block mt-2 text-sm text-muted">現行（{term.fiscalYear}年）：<Furi text={term.summary} /></span>
           </Field>
         ) : (
           <Field label="定義">
-            <span className="text-lg font-medium">{term.summary}</span>
+            <span className="text-lg font-medium"><Furi text={term.summary} /></span>
           </Field>
         )}
-        <Field label="詳しい解説">{term.detail}</Field>
-        <Field label="制度の目的">{term.purpose}</Field>
+        <Field label="詳しい解説"><Furi text={term.detail} /></Field>
+        <Field label="制度の目的"><Furi text={term.purpose} /></Field>
         <Field label="具体的な金額例">
-          <span className="block rounded-xl bg-accent-500/8 px-3 py-2">{term.example}</span>
+          <span className="block rounded-xl bg-accent-500/8 px-3 py-2"><Furi text={term.example} /></span>
         </Field>
-        <Field label="実務での使用場面">{term.usage}</Field>
+        <Field label="実務での使用場面"><Furi text={term.usage} /></Field>
         <Field label="間違えやすいポイント">
-          <span className="block rounded-xl bg-red-500/8 px-3 py-2">{term.pitfalls}</span>
+          <span className="block rounded-xl bg-red-500/8 px-3 py-2"><Furi text={term.pitfalls} /></span>
         </Field>
         {term.previous && !view.showingPrevious && (
           <Field label={`改正前（${term.previous.fiscalYear}年）との比較`}>
-            <span className="text-sm">{term.previous.summary}</span>
+            <span className="text-sm"><Furi text={term.previous.summary} /></span>
           </Field>
         )}
         <Field label="関連用語">
