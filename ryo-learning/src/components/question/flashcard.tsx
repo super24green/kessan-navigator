@@ -1,4 +1,5 @@
 "use client";
+import { Furi } from "@/components/furigana";
 import { useRef, useState } from "react";
 import type { FlashcardQuestion, Grade } from "@/lib/content/types";
 import { GradeBar } from "./grade-bar";
@@ -51,12 +52,12 @@ export function FlashcardView({ q, onAnswered, intervals, termName }: { q: Flash
         >
           <div className="flip-face absolute inset-0 card flex flex-col justify-center p-6">
             <p className="text-xs text-muted mb-2">問題</p>
-            <p className="text-xl font-semibold leading-relaxed">{q.prompt}</p>
+            <p className="text-xl font-semibold leading-relaxed"><Furi text={q.prompt} /></p>
             <p className="mt-auto pt-6 text-center text-xs text-muted">タップして答えを見る</p>
           </div>
           <div className="flip-face flip-back absolute inset-0 card flex flex-col justify-center p-6 border-accent-300 dark:border-accent-700">
             <p className="text-xs text-muted mb-2">答え</p>
-            <p className="text-lg font-semibold leading-relaxed whitespace-pre-wrap">{q.answer}</p>
+            <p className="text-lg font-semibold leading-relaxed whitespace-pre-wrap"><Furi text={q.answer} /></p>
             <p className="mt-auto pt-6 text-center text-xs text-muted">← 忘れた　｜　覚えている →</p>
           </div>
         </button>

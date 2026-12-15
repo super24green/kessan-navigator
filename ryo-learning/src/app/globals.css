@@ -125,3 +125,14 @@
     transition-duration: 1ms !important;
   }
 }
+
+/* ふりがな */
+ruby rt {
+  font-size: 0.55em;
+  font-weight: 400;
+  letter-spacing: 0;
+  opacity: 0.75;
+}
+ruby {
+  ruby-position: over;
+}

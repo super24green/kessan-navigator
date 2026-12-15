@@ -1,4 +1,5 @@
 "use client";
+import { Furi } from "@/components/furigana";
 import { useState } from "react";
 import type { ClozeQuestion, Grade, NumericQuestion } from "@/lib/content/types";
 import { gradeCloze, gradeNumeric } from "@/lib/learning/grading";
@@ -19,9 +20,9 @@ export function ClozeView({ q, onAnswered, intervals, termName }: { q: ClozeQues
       }}
     >
       <p className="text-lg font-semibold leading-loose mb-4">
-        {before}
+        <Furi text={before} />
         <span className="mx-1 inline-block min-w-16 border-b-2 border-accent-500 px-1 text-accent-600 dark:text-accent-300">{result === null ? "　" : q.accepted[0]}</span>
-        {after}
+        {after !== undefined && <Furi text={after} />}
       </p>
       <label className="block text-sm text-muted mb-1" htmlFor={`cz-${q.id}`}>
         空欄に入る語句
@@ -66,7 +67,7 @@ export function NumericView({ q, onAnswered, intervals, termName }: { q: Numeric
         setRes(r);
       }}
     >
-      <p className="text-lg font-semibold leading-relaxed mb-4">{q.prompt}</p>
+      <p className="text-lg font-semibold leading-relaxed mb-4"><Furi text={q.prompt} /></p>
       <label className="block text-sm text-muted mb-1" htmlFor={`nm-${q.id}`}>
         答え（{q.unit}）　「1.5万」「150,000」なども入力できます
       </label>
@@ -99,7 +100,7 @@ export function NumericView({ q, onAnswered, intervals, termName }: { q: Numeric
           </Verdict>
           <div className="rounded-2xl bg-accent-500/10 px-4 py-3 text-sm">
             <p className="font-semibold mb-1">暗算のしかた</p>
-            <p className="whitespace-pre-wrap">{q.method}</p>
+            <p className="whitespace-pre-wrap"><Furi text={q.method} /></p>
           </div>
           <Explanation text={q.explanation} termId={q.termId} termName={termName} />
           <GradeBar correct={res.correct} intervals={intervals} onGrade={(g) => onAnswered({ correct: res.correct, grade: g })} />

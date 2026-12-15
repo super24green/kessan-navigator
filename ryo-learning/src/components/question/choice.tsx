@@ -1,4 +1,5 @@
 "use client";
+import { Furi } from "@/components/furigana";
 import { useMemo, useState } from "react";
 import type { ChoiceQuestion, Grade, TrueFalseQuestion } from "@/lib/content/types";
 import { seededRandom, shuffle } from "@/lib/text";
@@ -15,7 +16,7 @@ export function ChoiceView({ q, onAnswered, intervals, termName, seed }: { q: Ch
 
   return (
     <div>
-      <p className="text-lg font-semibold leading-relaxed mb-4">{q.prompt}</p>
+      <p className="text-lg font-semibold leading-relaxed mb-4"><Furi text={q.prompt} /></p>
       <ul className="space-y-2" role="list">
         {choices.map((c, i) => {
           const state = !answered ? "idle" : c.correct ? "right" : i === picked ? "wrong" : "dim";
@@ -36,12 +37,12 @@ export function ChoiceView({ q, onAnswered, intervals, termName, seed }: { q: Ch
               >
                 <span className="flex gap-3">
                   <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full surface-2 text-xs font-bold">{"ABCD"[i]}</span>
-                  <span className="font-medium">{c.text}</span>
+                  <span className="font-medium"><Furi text={c.text} /></span>
                 </span>
                 {answered && (
                   <span className={`mt-2 block pl-9 text-sm ${state === "right" ? "text-emerald-700 dark:text-emerald-300" : "text-muted"}`}>
                     {c.correct ? "○ " : "× "}
-                    {c.reason}
+                    <Furi text={c.reason} />
                   </span>
                 )}
               </button>
@@ -66,7 +67,7 @@ export function TrueFalseView({ q, onAnswered, intervals, termName }: { q: TrueF
   const correct = answered && picked === q.answer;
   return (
     <div>
-      <p className="text-lg font-semibold leading-relaxed mb-5">{q.prompt}</p>
+      <p className="text-lg font-semibold leading-relaxed mb-5"><Furi text={q.prompt} /></p>
       <div className="grid grid-cols-2 gap-3">
         {[true, false].map((v) => (
           <button

@@ -16,6 +16,7 @@ import { getDeviceId, recordReview } from "@/lib/db/local";
 import { containsSensitiveData } from "@/lib/security/sensitive";
 import { uuid } from "@/lib/id";
 import { AiHandoff } from "@/components/ai-handoff";
+import { Furi } from "@/components/furigana";
 import { evaluatePrompt } from "@/lib/ai/handoff";
 
 const SCORE_LABEL: Record<keyof Evaluation["scores"], string> = { accuracy: "正確性", clarity: "わかりやすさ", coverage: "抜け漏れ", terminology: "専門用語", practicality: "実務の注意点" };
@@ -99,9 +100,9 @@ function SimulationRunner({ q, onDone, scheduler }: { q: SimulationQuestion; onD
       <PageHeader title="実務シミュレーション" subtitle={`${CATEGORY_MAP[q.category].name}・${LEVEL_LABEL[q.level]}`} />
       <Card>
         <p className="text-xs text-muted mb-1">状況</p>
-        <p className="mb-3">{q.scenario}</p>
+        <p className="mb-3"><Furi text={q.scenario} /></p>
         <p className="text-xs text-muted mb-1">課題</p>
-        <p className="font-semibold">{q.prompt}</p>
+        <p className="font-semibold"><Furi text={q.prompt} /></p>
       </Card>
       <div>
         <label htmlFor="sim-answer" className="text-sm font-semibold">
@@ -182,7 +183,7 @@ function SimulationRunner({ q, onDone, scheduler }: { q: SimulationQuestion; onD
               <li key={i}>
                 <label className="flex gap-2 text-sm">
                   <input type="checkbox" checked={checked[i]} onChange={(e) => setChecked((c) => c.map((x, j) => (j === i ? e.target.checked : x)))} className="mt-1 h-4 w-4 accent-[var(--color-accent-600)]" />
-                  {k}
+                  <Furi text={k} />
                 </label>
               </li>
             ))}
@@ -190,8 +191,8 @@ function SimulationRunner({ q, onDone, scheduler }: { q: SimulationQuestion; onD
           <p className="text-sm text-muted">網羅率 {Math.round(coverage * 100)}%</p>
           <details>
             <summary className="cursor-pointer text-sm font-semibold">模範解答</summary>
-            <p className="mt-2 text-sm whitespace-pre-wrap">{q.modelAnswer}</p>
-            <p className="mt-2 text-sm text-muted">{q.explanation}</p>
+            <p className="mt-2 text-sm whitespace-pre-wrap"><Furi text={q.modelAnswer} /></p>
+            <p className="mt-2 text-sm text-muted"><Furi text={q.explanation} /></p>
           </details>
           <p className="text-sm font-semibold">自己評価して記録</p>
           <GradeBar onGrade={finish} />

@@ -13,6 +13,8 @@ import { PUSH_FLAG } from "@/components/local-notifier";
 import { signOut } from "@/lib/account";
 import { getAccessCode, setAccessCode, aiHeaders } from "@/lib/ai/access-client";
 import { useAiAvailability } from "@/hooks/useAiStatus";
+import { Furi } from "@/components/furigana";
+import { toHiragana } from "@/lib/text";
 
 const input = "rounded-xl border border-subtle surface px-3 py-2";
 
@@ -197,6 +199,7 @@ export function SettingsView() {
             <Seg label="1日の目標" value={settings.dailyGoal} options={GOAL_OPTIONS.map((v) => ({ v, l: `${v}問` }))} onChange={(v) => updateSetting("dailyGoal", v)} />
             <p className="mt-1 text-xs text-muted">復習が多い日は、目標の約2倍までに抑えて残りは翌日以降に回します。</p>
           </div>
+          <FuriganaSettings />
           <label className="block text-sm font-medium">
             記憶の定着目標：{Math.round(settings.retention * 100)}%
             <input type="range" min={0.8} max={0.95} step={0.01} value={settings.retention} onChange={(e) => updateSetting("retention", Number(e.target.value))} className="mt-2 w-full accent-[var(--color-accent-500)]" />
@@ -424,6 +427,72 @@ export function SettingsView() {
             </details>
           </Card>
         </section>
+      )}
+    </div>
+  );
+}
+
+/** ふりがなの表示と、読めない言葉の読みの追加 */
+function FuriganaSettings() {
+  const { settings, updateSetting } = useApp();
+  const [word, setWord] = useState("");
+  const [reading, setReading] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const list = settings.customReadings ?? [];
+  const add = () => {
+    const w = word.trim();
+    const r = toHiragana(reading.trim()).replace(/\s/g, "");
+    if (!/\p{Script=Han}/u.test(w)) return setMsg("漢字を含む言葉を入力してください。");
+    if (!/^[\p{Script=Hiragana}ー]+$/u.test(r)) return setMsg("読みはひらがな（またはカタカナ）で入力してください。");
+    if (w.length > 30 || r.length > 60) return setMsg("長すぎます。言葉は30文字までにしてください。");
+    updateSetting("customReadings", [...list.filter((x) => x.word !== w), { word: w, reading: r }].slice(-300));
+    setWord("");
+    setReading("");
+    setMsg(`「${w}（${r}）」を追加しました。`);
+  };
+  return (
+    <div className="space-y-2" data-testid="furigana-settings">
+      <p className="text-sm font-medium">ふりがな</p>
+      <Seg
+        label="ふりがな"
+        value={settings.furigana ?? "first"}
+        options={[
+          { v: "off", l: "なし" },
+          { v: "first", l: "最初の1回" },
+          { v: "all", l: "毎回" },
+        ]}
+        onChange={(v) => updateSetting("furigana", v)}
+      />
+      <p className="rounded-xl surface-2 px-3 py-2 text-sm leading-loose">
+        例：<Furi text="減価償却費を損金に算入し、按分して計上する。" />
+      </p>
+      <p className="text-xs text-muted">難しい言葉・用語に読みを付けます。辞書にない言葉は下で追加できます（この端末とログイン中の他の端末で使えます）。</p>
+      <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
+        <input value={word} onChange={(e) => setWord(e.target.value)} maxLength={30} placeholder="言葉（例：斟酌）" aria-label="読みを追加する言葉" className="h-10 min-w-0 rounded-xl border border-subtle surface px-2 text-sm" />
+        <input value={reading} onChange={(e) => setReading(e.target.value)} maxLength={60} placeholder="読み（しんしゃく）" aria-label="読み" className="h-10 min-w-0 rounded-xl border border-subtle surface px-2 text-sm" />
+        <Button type="button" size="sm" onClick={add} disabled={!word.trim() || !reading.trim()}>
+          追加
+        </Button>
+      </div>
+      {msg && (
+        <p className="text-xs text-muted" role="status">
+          {msg}
+        </p>
+      )}
+      {list.length > 0 && (
+        <ul className="flex flex-wrap gap-2">
+          {list.map((x) => (
+            <li key={x.word} className="flex items-center gap-1 rounded-full surface-2 py-1 pl-3 pr-1 text-sm">
+              <ruby>
+                {x.word}
+                <rt>{x.reading}</rt>
+              </ruby>
+              <button type="button" aria-label={`「${x.word}」の読みを削除`} onClick={() => updateSetting("customReadings", list.filter((y) => y.word !== x.word))} className="tap grid h-6 w-6 place-items-center rounded-full text-muted">
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

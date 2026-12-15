@@ -5,7 +5,7 @@ import type { SchedulerOptions } from "../learning/scheduler";
 import type { RemoteStore, Row } from "./remote";
 
 /** 端末間で同期する設定キー（端末固有の値は含めない） */
-export const SYNCED_SETTING_KEYS = ["dailyGoal", "theme", "retention", "fiscalYearView", "studyCategories", "notify"] as const;
+export const SYNCED_SETTING_KEYS = ["dailyGoal", "theme", "retention", "fiscalYearView", "studyCategories", "notify", "furigana", "customReadings"] as const;
 
 export interface SyncResult {
   ok: boolean;
