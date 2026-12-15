@@ -4,9 +4,9 @@ import { validateAll } from "@/lib/content/validate";
 import { containsSensitiveData } from "@/lib/security/sensitive";
 
 describe("seed content", () => {
-  it("has questions matching per-category targets (570 in total)", () => {
+  it("has questions matching per-category targets (620 in total)", () => {
     expect(SEED_QUESTIONS).toHaveLength(TOTAL_TARGET);
-    expect(TOTAL_TARGET).toBe(570);
+    expect(TOTAL_TARGET).toBe(620);
     for (const c of CATEGORIES) {
       expect(SEED_QUESTIONS.filter((q) => q.category === c.id).length, c.name).toBe(c.target);
     }

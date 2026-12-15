@@ -15,7 +15,7 @@ export const CATEGORIES: Category[] = [
     name: "生命保険（一般課程試験）",
     short: "生保",
     glyph: "保",
-    target: 50,
+    target: 100,
     order: 10,
     description: "生命保険募集人 一般課程試験の対策：仕組み、商品、契約、募集ルール、税金、社会保障",
     exam: {

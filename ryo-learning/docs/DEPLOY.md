@@ -7,7 +7,7 @@
 1. https://supabase.com でプロジェクトを作成（リージョンは東京 `ap-northeast-1` を推奨）。
 2. **SQL Editor** で次の順に実行：
    1. `supabase/migrations/20261214000000_init.sql`（テーブル・RLS・関数・トリガー）
-   2. `supabase/seed.sql`（分野・公式教材 196用語／570問。`npm run seed:sql` で再生成可）
+   2. `supabase/seed.sql`（分野・公式教材 214用語／620問。`npm run seed:sql` で再生成可）
    - Supabase CLI を使う場合：`supabase link --project-ref <ref>` → `supabase db push` → `psql "$DB_URL" -f supabase/seed.sql`
 3. **Authentication → Providers → Email** を有効化（「Confirm email」オン推奨）。
 4. **Authentication → URL Configuration**
