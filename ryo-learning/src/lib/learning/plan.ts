@@ -10,9 +10,9 @@ import { groupLogs } from "../stats";
  */
 export type StudyMode = "auto" | "more" | "weak" | "category" | "type" | "term" | "review" | "exam";
 
-/** 模擬テストの問題数と出題形式（本番に近い ○× と択一） */
+/** 模擬テストの問題数と既定の出題形式（○× と択一。分野ごとに exam.types で変えられる） */
 export const EXAM_SIZE = 30;
-const EXAM_TYPES = ["choice", "truefalse"] as const;
+const EXAM_TYPES: QuestionType[] = ["choice", "truefalse"];
 
 /** 資格試験の分野は「今日の学習」には混ぜない（設定で学習分野に選んだ場合だけ混ぜる） */
 export const DAILY_CATEGORY_IDS = CATEGORIES.filter((c) => !c.exam).map((c) => c.id);
@@ -48,7 +48,8 @@ export function planStudy(questions: Question[], cards: CardState[], logs: Revie
 
   switch (req.mode) {
     case "exam": {
-      const pool = questions.filter((q) => q.category === req.category && (EXAM_TYPES as readonly string[]).includes(q.type) && q.status !== "pending_review" && q.status !== "rejected");
+      const types = CATEGORIES.find((c) => c.id === req.category)?.exam?.types ?? EXAM_TYPES;
+      const pool = questions.filter((q) => q.category === req.category && types.includes(q.type) && q.status !== "pending_review" && q.status !== "rejected");
       const picked = shuffle(pool, seededRandom(now.toISOString())).slice(0, EXAM_SIZE);
       return { ...base, items: picked.map((q) => ({ questionId: q.id, reason: states.get(q.id) ? "review" : "new" })) };
     }

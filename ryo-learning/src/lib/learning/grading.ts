@@ -75,7 +75,7 @@ function aggregate<T extends { side: "debit" | "credit"; account: string; amount
  * 仕訳の採点：行の順序は問わない。科目・金額・税区分がすべて一致し、余分な行がなければ正解。
  * 部分点は「正しい行数／(正解行数＋余分な行数)」。
  */
-export function gradeJournal(q: Pick<JournalQuestion, "lines">, input: JournalLineInput[]): JournalResult {
+export function gradeJournal(q: Pick<JournalQuestion, "lines" | "noTax">, input: JournalLineInput[]): JournalResult {
   const filled = input.filter((l) => l.account.trim());
   const debitTotal = filled.filter((l) => l.side === "debit").reduce((s, l) => s + (l.amount ?? 0), 0);
   const creditTotal = filled.filter((l) => l.side === "credit").reduce((s, l) => s + (l.amount ?? 0), 0);
@@ -93,7 +93,7 @@ export function gradeJournal(q: Pick<JournalQuestion, "lines">, input: JournalLi
     }
     const givenInput: JournalLineInput = { side: g.side, account: g.account, amount: g.amount, tax: [...g.taxes][0] as TaxCategory };
     if (g.amount !== e.amount) expected.push({ line, verdict: "amount", given: givenInput });
-    else if ([...e.taxes].sort().join() !== [...g.taxes].sort().join()) expected.push({ line, verdict: "tax", given: givenInput });
+    else if (!q.noTax && [...e.taxes].sort().join() !== [...g.taxes].sort().join()) expected.push({ line, verdict: "tax", given: givenInput });
     else {
       expected.push({ line, verdict: "ok", given: givenInput });
       ok++;

@@ -30,8 +30,8 @@ export default function StudyMenu() {
         </div>
       </div>
 
-      <SectionTitle>資格試験対策</SectionTitle>
-      <p className="-mt-1 mb-2 text-xs text-muted">「今日の学習」とは別枠です（設定の「「今日の学習」に出す分野」で選んだ場合だけ混ざります）。</p>
+      <SectionTitle>資格の範囲で学ぶ</SectionTitle>
+      <p className="-mt-1 mb-2 text-xs text-muted">試験を受けなくても使えます。「今日の学習」とは別枠です（設定の「「今日の学習」に出す分野」で選んだ場合だけ混ざります）。</p>
       <div className="grid gap-2">
         {EXAM_CATEGORIES.map((c) => {
           const s = stats.categories.find((x) => x.id === c.id)!;
