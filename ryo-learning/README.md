@@ -83,6 +83,7 @@ npm run dev                   # http://localhost:3000
 | Supabase プロジェクト | `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` | ローカルモード（ログインなし・端末内のみ保存） |
 | Supabase サービスロール | `SUPABASE_SERVICE_ROLE_KEY` | アカウント削除・ニュース保存・通知送信・共有レート制限が使えない |
 | Anthropic API キー | `ANTHROPIC_API_KEY`（任意で `ANTHROPIC_MODEL`） | AI 機能は「未設定」と表示し、ボタンを無効化 |
+| AI アクセスコード | `AI_ACCESS_CODE`（Supabase を使わずに公開する場合に必須） | ログインなしの公開環境では AI を誰も使えない（第三者に API 料金を使われないため）。設定後、各端末の「設定 → AI」で同じコードを入力 |
 | VAPID 鍵 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | アプリ表示中の通知とカレンダー登録のみ |
 | Cron 秘密値 | `CRON_SECRET`（通知用に GitHub の Secrets にも `RYO_CRON_SECRET`・`RYO_SITE_URL`） | 定期処理（ニュース・通知・法改正チェック）が 401 で停止 |
 | 公開 URL | `NEXT_PUBLIC_SITE_URL` | ICS のリンクに現在のURLを使用 |

@@ -1,5 +1,6 @@
 "use client";
-import { AI_NOT_CONFIGURED, useAiStatus } from "@/hooks/useAiStatus";
+import { aiHeaders } from "@/lib/ai/access-client";
+import { useAiAvailability } from "@/hooks/useAiStatus";
 import { useEffect, useRef, useState } from "react";
 import type { Term } from "@/lib/content/types";
 import { AI_DISCLAIMER, TUTOR_MODES, aiErrorMessage, type TutorMode } from "@/lib/ai/shared";
@@ -21,7 +22,8 @@ export interface LearnerContext {
 /** 教材画面から呼び出すAIチューター（会話は端末に保存し、同期される） */
 export function AiTutor({ term, related, learner }: { term: Term; related: Term[]; learner: LearnerContext }) {
   const online = useOnline();
-  const aiOk = useAiStatus();
+  const { status: aiStatus, reason: aiReason } = useAiAvailability();
+  const aiOk = aiStatus === undefined ? null : aiReason === null;
   const [conv, setConv] = useState<AiConversation | null>(null);
   const [input, setInput] = useState("");
   const [compareId, setCompareId] = useState(related[0]?.id ?? "");
@@ -51,7 +53,7 @@ export function AiTutor({ term, related, learner }: { term: Term; related: Term[
     try {
       const res = await fetch("/api/ai/tutor", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: aiHeaders(),
         body: JSON.stringify({ termId: term.id, term: term.custom ? term : undefined, mode, question, compareTermId: mode === "difference" ? compareId : undefined, history, learner }),
         signal: ctrl.signal,
       });
@@ -99,7 +101,7 @@ export function AiTutor({ term, related, learner }: { term: Term; related: Term[
       <p className="mt-1 text-xs text-muted">{AI_DISCLAIMER}</p>
       {aiOk === false && (
         <Notice tone="info" className="mt-2">
-          {AI_NOT_CONFIGURED}
+          {aiReason}
         </Notice>
       )}
       <div className="mt-3 flex flex-wrap gap-2">

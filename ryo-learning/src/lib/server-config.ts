@@ -10,6 +10,8 @@ export function serverConfig() {
     vapidSubject: process.env.VAPID_SUBJECT ?? "",
     cronSecret: process.env.CRON_SECRET ?? "",
     aiRateLimitPerHour: Number(process.env.AI_RATE_LIMIT_PER_HOUR ?? 30) || 30,
+    /** ログイン機能（Supabase）がない公開環境で、AI を使える人を限定する合言葉 */
+    aiAccessCode: (process.env.AI_ACCESS_CODE ?? "").trim(),
   };
 }
 

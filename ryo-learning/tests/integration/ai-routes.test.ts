@@ -16,7 +16,7 @@ const call = (body: unknown, headers: Record<string, string> = {}) =>
   evaluate(
     new Request("https://app.example.com/api/ai/evaluate", {
       method: "POST",
-      headers: { host: "app.example.com", origin: "https://app.example.com", "sec-fetch-site": "same-origin", "content-type": "application/json", ...headers },
+      headers: { host: "app.example.com", origin: "https://app.example.com", "sec-fetch-site": "same-origin", "content-type": "application/json", "x-ryo-access-code": "open-sesame-123", ...headers },
       body: JSON.stringify(body),
     }),
   );
@@ -31,6 +31,7 @@ describe("AI API のエラー処理", () => {
     resetMemoryRateLimit();
     vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+    vi.stubEnv("AI_ACCESS_CODE", "open-sesame-123");
     vi.mocked(generateStructured).mockReset();
   });
   afterEach(() => vi.unstubAllEnvs());
@@ -42,6 +43,22 @@ describe("AI API のエラー処理", () => {
     expect((await r.json()).error).toBe("not_configured");
     expect(generateStructured).not.toHaveBeenCalled();
     expect((await status().json()).configured).toBe(false);
+  });
+
+  it("ログインなしの公開環境では、アクセスコードがないと有料APIを呼ばない", async () => {
+    vi.stubEnv("AI_ACCESS_CODE", "");
+    const r1 = await call(good);
+    expect(r1.status).toBe(503);
+    expect((await r1.json()).error).toBe("access_code_not_set");
+    expect((await status().json())).toMatchObject({ configured: false, keySet: true, needsCode: true, codeSet: false });
+    vi.stubEnv("AI_ACCESS_CODE", "open-sesame-123");
+    const r2 = await call(good, { "x-ryo-access-code": "wrong-code-000" });
+    expect(r2.status).toBe(401);
+    expect((await r2.json()).error).toBe("access_code");
+    const r3 = await call(good, { "x-ryo-access-code": "" });
+    expect(r3.status).toBe(401);
+    expect(generateStructured).not.toHaveBeenCalled();
+    expect((await status().json()).configured).toBe(true);
   });
 
   it("別オリジンからは 403", async () => {
