@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><title>LEGAS 贈与110万円 ネオン版</title>
+<style>
+@font-face{font-family:NJP;font-weight:400;src:url(fonts/NotoSansJP_400Regular.ttf)}
+@font-face{font-family:NJP;font-weight:700;src:url(fonts/NotoSansJP_700Bold.ttf)}
+@font-face{font-family:NJP;font-weight:900;src:url(fonts/NotoSansJP_900Black.ttf)}
+html,body{margin:0;background:#000;height:100%;overflow:hidden}
+canvas{display:block;height:100vh;width:auto;margin:auto}
+</style></head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const W = 1080, H = 1920, DURATION = 43.5;
+const mk = (w = W, h = H) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+</script>
+<script src="fx-city.js"></script>
+<script>
+/* 元動画（LEGAS_zouyo_110man_v2.mp4）と同じ構成・タイミングで、ネオン調に再構成。
+   0–6 タイトル / 6–13 POINT1 / 13–20.4 POINT2 / 20.5–29 POINT3 / 29–36.2 POINT4 / 36.3–43.5 まとめ */
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const bgWaveC = mk(), bgCityC = mk(), bloomC = mk(W / 2, H / 2);
+const cw = bgWaveC.getContext('2d'), cc = bgCityC.getContext('2d'), cbl = bloomC.getContext('2d');
+const mascot = new Image(); mascot.src = 'mascot.png';
+const logo = new Image(); logo.src = 'logo_white.png';
+
+const F = (w, s) => `${w} ${s}px NJP, sans-serif`;
+const CYAN = '#5fe3ff', GOLD = '#f1c77e', DAD = '#4f9dff', MOM = '#f0a868', MUTED = '#9db3cc', RED = '#ff5a76';
+const easeOut = x => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
+const ap = (T, t0, d = 0.5) => easeOut((T - t0) / d);       // 出現 0→1
+const back = x => { x = clamp(x, 0, 1); const s = 1.6; return 1 + (s + 1) * Math.pow(x - 1, 3) + s * Math.pow(x - 1, 2); };
+
+/* ---------- 背景：データ波形（縦） ---------- */
+const bokehV = (() => { const r = rng(41), a = [];
+  for (let i = 0; i < 40; i++) a.push({ x: r() * W, y: r() * H, r: 12 + r() * 60, hue: r() < 0.6 ? 200 + r() * 20 : 265 + r() * 25, a: 0.05 + r() * 0.14, sp: 6 + r() * 20, ph: r() * 6 });
+  return a; })();
+const numsV = (() => { const r = rng(8), a = [];
+  for (let i = 0; i < 16; i++) a.push({ x: r() * W, y: 300 + r() * 1500, v: Math.floor(r() * 9e7), a: 0.06 + r() * 0.08, s: 18 + r() * 8 });
+  return a; })();
+function waveY(x, t, k, base) {
+  const s = x / W;
+  return k === 0 ? base + Math.sin(s * 7 + t * 0.9) * 70 + Math.sin(s * 3 - t * 0.5 + 1) * 40
+                 : base + Math.sin(s * 6 + t * 0.7 + 2.2) * 80 + Math.sin(s * 3.6 + t * 0.4) * 35;
+}
+function drawWaveBg(c, t) {
+  c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.filter = 'none';
+  c.fillStyle = '#03060f'; c.fillRect(0, 0, W, H);
+  const glow = (x, y, r, col) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); };
+  glow(W * 0.1, H * 1.02, 1000, 'rgba(140,40,255,0.45)');
+  glow(W * 1.0, H * 0.12, 800, 'rgba(30,150,255,0.28)');
+  glow(W * 0.5, H * 0.86, 700, 'rgba(30,110,255,0.22)');
+  // ボケ
+  c.save(); c.filter = 'blur(12px)'; c.globalCompositeOperation = 'lighter';
+  for (const b of bokehV) {
+    const y = ((b.y - t * b.sp) % (H + 200) + H + 200) % (H + 200) - 100;
+    c.fillStyle = `hsla(${b.hue},90%,60%,${b.a * (0.7 + 0.3 * Math.sin(t + b.ph))})`;
+    c.beginPath(); c.arc(b.x + Math.sin(t * 0.4 + b.ph) * 20, y, b.r, 0, 7); c.fill();
+  }
+  c.restore();
+  // グリッド
+  c.save(); c.strokeStyle = 'rgba(80,160,255,0.06)'; c.lineWidth = 1;
+  const off = (t * 30) % 90;
+  for (let x = 0; x < W; x += 90) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
+  for (let y = -off; y < H; y += 90) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+  c.restore();
+  // 数字
+  c.save(); c.font = `20px ${MONO}`; c.textAlign = 'center';
+  for (const n of numsV) { c.font = `${n.s}px ${MONO}`; c.fillStyle = `rgba(90,170,255,${n.a})`; c.fillText(String((n.v + Math.floor(t * 6) * 7919) % 99999999).padStart(8, '0'), n.x, n.y); }
+  c.restore();
+  // 下部の波形帯（棒グラフ＋曲線＋ノード）
+  const base = 1690, drift = t * 50;
+  c.save(); c.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < W / 12 + 2; i++) {
+    const wx = i * 12 + Math.floor(drift / 12) * 12, x = wx - drift;
+    const hh = (noise1(wx / 28 + t * 1.5, 7) * 0.8 + 0.2) * 170 * Math.pow(noise1(wx / 300, 3), 1.6);
+    let g = c.createLinearGradient(0, base - hh, 0, base); g.addColorStop(0, 'rgba(80,190,255,0)'); g.addColorStop(1, 'rgba(80,190,255,0.45)');
+    c.fillStyle = g; c.fillRect(x, base - hh, 6, hh);
+    g = c.createLinearGradient(0, base, 0, base + hh * 0.7); g.addColorStop(0, 'rgba(110,120,255,0.35)'); g.addColorStop(1, 'rgba(110,120,255,0)');
+    c.fillStyle = g; c.fillRect(x, base, 6, hh * 0.7);
+  }
+  for (let x = 0; x < W; x += 7) {
+    const y1 = waveY(x + drift, t, 0, base), y2 = waveY(x + drift, t, 1, base);
+    c.fillStyle = 'rgba(150,230,255,0.28)';
+    for (let y = Math.ceil(Math.min(y1, y2) / 7) * 7 + 4; y < Math.max(y1, y2) - 3; y += 7) c.fillRect(x, y, 2, 2);
+  }
+  for (let k = 0; k < 2; k++) for (const [lw, a] of [[12, 0.07], [5, 0.22], [2.2, 0.9]]) {
+    c.strokeStyle = `rgba(${k ? '120,200,255' : '120,240,255'},${a})`; c.lineWidth = lw; c.beginPath();
+    for (let x = 0; x <= W; x += 6) { const y = waveY(x + drift, t, k, base); x ? c.lineTo(x, y) : c.moveTo(x, y); }
+    c.stroke();
+  }
+  for (let k = 0; k < 2; k++) for (let i = -1; i < W / 130 + 2; i++) {
+    const wx = (Math.floor(drift / 130) + i) * 130 + k * 65, x = wx - drift, y = waveY(wx, t, k, base);
+    const g = c.createRadialGradient(x, y, 0, x, y, 16); g.addColorStop(0, 'rgba(200,245,255,0.9)'); g.addColorStop(1, 'rgba(60,180,255,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, 16, 0, 7); c.fill();
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, 4.5, 0, 7); c.fill();
+  }
+  c.restore();
+  vignette(c, 0.7);
+}
+
+/* ---------- UI パーツ ---------- */
+function glass(c, x, y, w, h, r = 22, border = 'rgba(95,227,255,0.6)', glowCol = 'rgba(40,180,255,0.35)') {
+  c.save();
+  c.shadowColor = glowCol; c.shadowBlur = 40;
+  c.fillStyle = 'rgba(7,18,36,0.78)'; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill();
+  c.shadowBlur = 0;
+  const g = c.createLinearGradient(x, y, x, y + h); g.addColorStop(0, 'rgba(120,200,255,0.10)'); g.addColorStop(0.4, 'rgba(120,200,255,0.02)'); g.addColorStop(1, 'rgba(120,200,255,0.05)');
+  c.fillStyle = g; c.fill();
+  c.strokeStyle = border; c.lineWidth = 2; c.stroke();
+  c.restore();
+}
+function text(c, s, x, y, font, color, align = 'left', glowCol = null, blur = 18) {
+  c.save(); c.font = font; c.textAlign = align; c.textBaseline = 'middle'; c.fillStyle = color;
+  if (glowCol) { c.shadowColor = glowCol; c.shadowBlur = blur; }
+  c.fillText(s, x, y); c.restore();
+}
+function rich(c, parts, x, y, font, align = 'left', glow = true) { // parts: [[文字, 色], ...]
+  c.save(); c.font = font; c.textBaseline = 'middle';
+  const total = parts.reduce((s, p) => s + c.measureText(p[0]).width, 0);
+  let cx = align === 'center' ? x - total / 2 : align === 'right' ? x - total : x;
+  for (const [s, col] of parts) {
+    c.fillStyle = col; if (glow && col !== '#fff' && col !== MUTED) { c.shadowColor = col; c.shadowBlur = 22; } else c.shadowBlur = 0;
+    c.fillText(s, cx, y); cx += c.measureText(s).width;
+  }
+  c.restore(); return total;
+}
+function layer(c, a, dy, fn) { if (a <= 0.001) return; c.save(); c.globalAlpha *= clamp(a, 0, 1); c.translate(0, dy); fn(); c.restore(); }
+const rise = (T, t0, d = 0.5, dist = 40) => [ap(T, t0, d), (1 - ap(T, t0, d)) * dist];
+
+function header(c, T, t0, num, title) {
+  const [a, dy] = rise(T, t0);
+  layer(c, a, dy, () => {
+    c.save(); c.shadowColor = CYAN; c.shadowBlur = 25; c.strokeStyle = CYAN; c.lineWidth = 4;
+    c.beginPath(); c.arc(118, 330, 40, 0, 7); c.stroke();
+    c.lineWidth = 2; c.strokeStyle = 'rgba(95,227,255,0.4)'; c.beginPath(); c.arc(118, 330, 52, T * 1.5, T * 1.5 + 2.2); c.stroke(); c.restore();
+    text(c, String(num), 118, 333, F(900, 46), '#fff', 'center', CYAN, 12);
+    text(c, title, 182, 330, F(900, 54), '#fff', 'left', 'rgba(95,227,255,0.6)', 16);
+  });
+  const u = ap(T, t0 + 0.3, 0.6);
+  if (u > 0) { c.save(); const g = c.createLinearGradient(182, 0, 182 + 760, 0); g.addColorStop(0, GOLD); g.addColorStop(1, 'rgba(241,199,126,0)');
+    c.fillStyle = g; c.shadowColor = GOLD; c.shadowBlur = 12; c.fillRect(182, 382, 760 * u, 3); c.restore(); }
+}
+function note(c, T, t0, y, parts) {
+  const k = back((T - t0) / 0.45);
+  if (T < t0) return;
+  c.save(); c.globalAlpha *= clamp((T - t0) / 0.25, 0, 1);
+  c.translate(W / 2, y); c.scale(0.85 + 0.15 * k, 0.85 + 0.15 * k);
+  c.font = F(700, 42); const w = parts.reduce((s, p) => s + c.measureText(p[0]).width, 0) + 110;
+  glass(c, -w / 2, -48, w, 96, 48, 'rgba(241,199,126,0.85)', 'rgba(241,199,126,0.35)');
+  rich(c, parts, 0, 2, F(700, 42), 'center');
+  c.restore();
+}
+function pointDots(c, active, a) {
+  layer(c, a, 0, () => {
+    text(c, 'POINT', 80, 1610, F(700, 26), 'rgba(157,179,204,0.8)');
+    for (let i = 0; i < 4; i++) { c.save(); const on = i === active;
+      c.fillStyle = on ? GOLD : 'rgba(157,179,204,0.3)'; if (on) { c.shadowColor = GOLD; c.shadowBlur = 16; }
+      c.beginPath(); c.arc(92 + i * 34, 1652, on ? 9 : 7, 0, 7); c.fill(); c.restore(); }
+  });
+}
+function drawMascot(c, T, x, y, w, a, platform = true) {
+  if (!mascot.complete || a <= 0) return;
+  const h = w * mascot.height / mascot.width, bob = Math.sin(T * 2.2) * w * 0.015;
+  c.save(); c.globalAlpha *= a;
+  if (platform) { // ホログラムの台座
+    c.save(); c.globalCompositeOperation = 'lighter'; c.translate(x + w * 0.52, y + h * 0.98); c.scale(1, 0.22);
+    for (const [r, al] of [[w * 0.42, 0.5], [w * 0.32, 0.35]]) { c.strokeStyle = `rgba(95,227,255,${al})`; c.lineWidth = 5; c.shadowColor = CYAN; c.shadowBlur = 30; c.beginPath(); c.arc(0, 0, r, 0, 7); c.stroke(); }
+    c.strokeStyle = 'rgba(95,227,255,0.8)'; c.lineWidth = 7; c.beginPath(); c.arc(0, 0, w * 0.5, T * 1.2, T * 1.2 + 1.4); c.stroke();
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, w * 0.5); g.addColorStop(0, 'rgba(95,227,255,0.35)'); g.addColorStop(1, 'rgba(95,227,255,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, w * 0.5, 0, 7); c.fill(); c.restore();
+  }
+  // 背後のリムライト
+  c.save(); c.shadowColor = 'rgba(95,200,255,0.35)'; c.shadowBlur = w * 0.06;
+  c.drawImage(mascot, x, y + bob, w, h); c.restore();
+  c.restore();
+}
+
+/* ---------- 各シーン ---------- */
+function sceneAlpha(T, s, e) { return clamp((T - s) / 0.35, 0, 1) * (1 - clamp((T - (e - 0.45)) / 0.45, 0, 1)); }
+
+function sTitle(c, T) {
+  let [a, dy] = rise(T, 0.15);
+  layer(c, a, dy, () => {
+    c.font = F(700, 34); const w = c.measureText('年末の贈与、ここを確認').width + 60;
+    glass(c, 80, 300, w, 70, 10, 'rgba(241,199,126,0.9)', 'rgba(241,199,126,0.3)');
+    text(c, '年末の贈与、ここを確認', 110, 336, F(700, 34), GOLD, 'left', GOLD, 10);
+  });
+  [a, dy] = rise(T, 0.6, 0.6, 60); layer(c, a, dy, () => text(c, '父からも、母からも。', 80, 480, F(900, 86), '#fff', 'left', 'rgba(95,227,255,0.5)', 20));
+  [a, dy] = rise(T, 1.0, 0.6, 60); layer(c, a, dy, () => rich(c, [['贈与の', '#fff'], ['110万円', CYAN], ['は', '#fff']], 80, 600, F(900, 86)));
+  [a, dy] = rise(T, 1.4, 0.6, 60); layer(c, a, dy, () => rich(c, [['どう', '#fff'], ['数える', GOLD], ['？', '#fff']], 80, 720, F(900, 96)));
+  [a, dy] = rise(T, 2.0); layer(c, a, dy, () => text(c, '暦年課税の基本をチェック', 84, 815, F(700, 40), MUTED));
+  // 光のスイープ
+  const sw = (T - 2.3) / 0.9;
+  if (sw > 0 && sw < 1) { c.save(); c.globalCompositeOperation = 'lighter'; const x = -200 + sw * 1400;
+    const g = c.createLinearGradient(x - 120, 0, x + 120, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(160,240,255,0.22)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g; c.fillRect(0, 420, W, 340); c.restore(); }
+  const m = ap(T, 1.2, 0.8);
+  drawMascot(c, T, 470 + (1 - m) * 260, 900, 540, m);
+}
+
+function sP1(c, T) {
+  header(c, T, 6.2, 1, '集計するのは1年間');
+  let [a, dy] = rise(T, 6.7, 0.6);
+  layer(c, a, dy, () => {
+    glass(c, 80, 430, 920, 480);
+    c.save(); c.fillStyle = 'rgba(30,70,130,0.55)'; c.beginPath(); c.roundRect(80, 430, 920, 92, [22, 22, 0, 0]); c.fill(); c.restore();
+    for (const px of [300, 780]) { c.save(); c.fillStyle = GOLD; c.shadowColor = GOLD; c.shadowBlur = 10; c.fillRect(px, 416, 10, 34); c.restore(); }
+    text(c, '2026', 540, 478, F(900, 50), '#fff', 'center', CYAN, 20);
+    for (let i = 0; i < 12; i++) {
+      const col = i % 4, row = Math.floor(i / 4), x = 112 + col * 218, y = 548 + row * 116;
+      const on = ap(T, 7.0 + i * 0.11, 0.3);
+      c.save();
+      c.fillStyle = `rgba(${lerp(14, 30, on)},${lerp(30, 90, on)},${lerp(55, 150, on)},0.75)`;
+      c.beginPath(); c.roundRect(x, y, 200, 96, 12); c.fill();
+      c.strokeStyle = `rgba(95,227,255,${0.15 + 0.7 * on})`; c.lineWidth = 2; if (on > 0.5) { c.shadowColor = CYAN; c.shadowBlur = 18; } c.stroke();
+      c.restore();
+      text(c, `${i + 1}月`, x + 100, y + 50, F(700, 36), on > 0.5 ? '#fff' : 'rgba(157,179,204,0.6)', 'center');
+    }
+    // スキャンライン
+    const sc = (T - 7.0) / 1.5;
+    if (sc > 0 && sc < 1) { c.save(); c.globalCompositeOperation = 'lighter'; const y = 540 + sc * 360;
+      const g = c.createLinearGradient(0, y - 30, 0, y + 30); g.addColorStop(0, 'rgba(95,227,255,0)'); g.addColorStop(0.5, 'rgba(95,227,255,0.35)'); g.addColorStop(1, 'rgba(95,227,255,0)');
+      c.fillStyle = g; c.fillRect(90, y - 30, 900, 60); c.restore(); }
+  });
+  [a, dy] = rise(T, 8.9);
+  layer(c, a, dy, () => {
+    rich(c, [['1月1日〜12月31日', CYAN], ['に', '#fff']], 540, 990, F(900, 54), 'center');
+    text(c, 'もらった財産を合計。', 540, 1066, F(900, 54), '#fff', 'center');
+  });
+  const tags = ['現金', '株式', '土地・建物', '車'];
+  c.font = F(700, 36); const ws = tags.map(s => c.measureText(s).width + 56), tot = ws.reduce((a, b) => a + b) + 24 * 3;
+  let x = 540 - tot / 2;
+  tags.forEach((s, i) => {
+    const k = back((T - 9.8 - i * 0.15) / 0.4); const al = clamp((T - 9.8 - i * 0.15) / 0.2, 0, 1);
+    if (al > 0) { c.save(); c.globalAlpha *= al; c.translate(x + ws[i] / 2, 1180); c.scale(k, k);
+      glass(c, -ws[i] / 2, -36, ws[i], 72, 36, 'rgba(241,199,126,0.85)', 'rgba(241,199,126,0.3)');
+      text(c, s, 0, 2, F(700, 36), GOLD, 'center', GOLD, 8); c.restore(); }
+    x += ws[i] + 24;
+  });
+  note(c, T, 10.8, 1330, [['現金以外の贈与も確認しよう。', '#fff']]);
+}
+
+function node(c, x, y, r, label, col) {
+  c.save(); c.shadowColor = col; c.shadowBlur = 40; c.fillStyle = col + '33'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+  c.strokeStyle = col; c.lineWidth = 4; c.stroke(); c.restore();
+  text(c, label, x, y + 3, F(900, 64), '#fff', 'center', col, 20);
+}
+function sP2(c, T) {
+  header(c, T, 13.2, 2, '110万円は、もらう人ごと');
+  const P1 = [290, 560], P2 = [790, 560], R = [540, 820];
+  for (const [p, t0, lab, col] of [[P1, 13.7, '父', DAD], [P2, 13.9, '母', MOM]]) {
+    const k = back((T - t0) / 0.5); if (T > t0) { c.save(); c.globalAlpha *= clamp((T - t0) / 0.2, 0, 1); c.translate(...p); c.scale(k, k); node(c, 0, 0, 82, lab, col); c.restore(); }
+  }
+  // 矢印（線が伸び、光の粒が流れる）
+  for (const [p, col, t0] of [[P1, DAD, 14.2], [P2, MOM, 14.35]]) {
+    const u = ap(T, t0, 0.6); if (u <= 0) continue;
+    const sx = p[0] + (R[0] - p[0]) * 0.27, sy = p[1] + 85, ex = lerp(sx, R[0] + (p[0] < R[0] ? -60 : 60), u), ey = lerp(sy, R[1] - 50, u);
+    c.save(); c.strokeStyle = col; c.lineWidth = 5; c.shadowColor = col; c.shadowBlur = 20; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(sx, sy); c.lineTo(ex, ey); c.stroke();
+    if (u > 0.95) { const an = Math.atan2(ey - sy, ex - sx); c.fillStyle = col; c.beginPath(); c.moveTo(ex + Math.cos(an) * 14, ey + Math.sin(an) * 14); c.lineTo(ex + Math.cos(an + 2.4) * 22, ey + Math.sin(an + 2.4) * 22); c.lineTo(ex + Math.cos(an - 2.4) * 22, ey + Math.sin(an - 2.4) * 22); c.fill(); }
+    c.globalCompositeOperation = 'lighter';
+    for (let j = 0; j < 3; j++) { const f = ((T * 0.8 + j / 3) % 1) * u; const qx = lerp(sx, ex, f), qy = lerp(sy, ey, f);
+      const g = c.createRadialGradient(qx, qy, 0, qx, qy, 16); g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.beginPath(); c.arc(qx, qy, 16, 0, 7); c.fill(); }
+    c.restore();
+  }
+  let [a, dy] = rise(T, 14.8);
+  layer(c, a, dy, () => {
+    glass(c, 270, 770, 540, 100, 16, CYAN, 'rgba(95,227,255,0.5)');
+    text(c, 'もらう人（あなた）', 540, 822, F(900, 44), '#fff', 'center');
+  });
+  const bk = back((T - 15.2) / 0.4);
+  if (T > 15.2) { c.save(); c.translate(800, 772); c.scale(bk, bk); c.fillStyle = GOLD; c.shadowColor = GOLD; c.shadowBlur = 24; c.beginPath(); c.arc(0, 0, 42, 0, 7); c.fill(); c.restore();
+    text(c, '合算', 800, 774, F(900, 28), '#1a1306', 'center'); }
+  [a, dy] = rise(T, 15.4);
+  layer(c, a, dy, () => {
+    text(c, '父・母など、複数の人から', 540, 955, F(700, 44), '#fff', 'center');
+    rich(c, [['もらった贈与も', '#fff'], ['合算', GOLD], ['します。', '#fff']], 540, 1020, F(700, 44), 'center');
+  });
+  [a, dy] = rise(T, 16.0);
+  layer(c, a, dy, () => {
+    c.save(); c.setLineDash([8, 8]); c.strokeStyle = 'rgba(157,179,204,0.5)'; c.lineWidth = 2; c.beginPath(); c.roundRect(130, 1095, 820, 86, 14); c.stroke(); c.restore();
+    text(c, '父110万円 ＋ 母110万円 まで非課税？', 540, 1140, F(700, 38), 'rgba(200,215,230,0.85)', 'center');
+    const s = ap(T, 16.6, 0.5);
+    if (s > 0) { c.save(); c.strokeStyle = RED; c.lineWidth = 5; c.shadowColor = RED; c.shadowBlur = 16; c.beginPath(); c.moveTo(170, 1140); c.lineTo(170 + 740 * s, 1140); c.stroke(); c.restore(); }
+    const xk = back((T - 17.0) / 0.35);
+    if (T > 17.0) { c.save(); c.translate(950, 1100); c.scale(xk, xk); c.fillStyle = RED; c.shadowColor = RED; c.shadowBlur = 30; c.beginPath(); c.arc(0, 0, 40, 0, 7); c.fill();
+      c.strokeStyle = '#fff'; c.lineWidth = 7; c.lineCap = 'round'; c.beginPath(); c.moveTo(-14, -14); c.lineTo(14, 14); c.moveTo(14, -14); c.lineTo(-14, 14); c.stroke(); c.restore(); }
+  });
+  note(c, T, 17.6, 1310, [['贈る人ごとに', '#fff'], ['110万円', CYAN], ['ではないよ。', '#fff']]);
+}
+
+function sP3(c, T) {
+  header(c, T, 20.7, 3, '父80万円＋母50万円なら？');
+  const base = 1150, px = 5.0, bx = 205, bw = 200; // 1万円 = 5px
+  const dadH = 80 * px * ap(T, 21.0, 0.8), momH = 50 * px * ap(T, 21.9, 0.7);
+  const split = ap(T, 24.0, 0.5);
+  // 床
+  layer(c, ap(T, 20.9, 0.4), 0, () => { c.save(); c.strokeStyle = 'rgba(95,227,255,0.5)'; c.lineWidth = 2; c.beginPath(); c.moveTo(150, base); c.lineTo(460, base); c.stroke(); c.restore(); });
+  const bar = (y0, h, col, label, labCol = '#fff', glowA = 0.5) => {
+    if (h <= 0) return;
+    c.save(); const g = c.createLinearGradient(0, y0 - h, 0, y0); g.addColorStop(0, col + 'bb'); g.addColorStop(1, col + '55');
+    c.fillStyle = g; c.shadowColor = col; c.shadowBlur = 30 * glowA; c.fillRect(bx, y0 - h, bw, h);
+    c.shadowBlur = 0; c.strokeStyle = col; c.lineWidth = 2; c.strokeRect(bx, y0 - h, bw, h); c.restore();
+    if (h > 50) text(c, label, bx + bw / 2, y0 - h / 2, F(900, 38), labCol, 'center');
+  };
+  bar(base, dadH, DAD, '父 80万');
+  if (split < 0.01) bar(base - dadH, momH, MOM, '母 50万');
+  else {
+    bar(base - dadH, 30 * px, MOM, '母 30万');
+    const pul = 0.6 + 0.4 * Math.sin(T * 5);
+    c.save(); c.globalAlpha *= split; c.translate(0, -(1 - split) * 20); bar(base - dadH - 30 * px, 20 * px, '#f6d58f', '20万', '#2a1d05', 0.6 + pul); c.restore();
+  }
+  // 110万ライン
+  const l = ap(T, 22.8, 0.5);
+  if (l > 0) { const y = base - 110 * px; c.save(); c.setLineDash([14, 10]); c.lineDashOffset = -T * 30; c.strokeStyle = CYAN; c.shadowColor = CYAN; c.shadowBlur = 14; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(160, y); c.lineTo(160 + 300 * l, y); c.stroke(); c.restore(); layer(c, l, 0, () => text(c, '110万', 150, y - 26, F(700, 28), CYAN, 'right', CYAN, 8)); }
+  // 計算カード
+  let [a, dy] = rise(T, 23.0, 0.5);
+  layer(c, a, dy, () => {
+    glass(c, 470, 500, 530, 400);
+    const sum = Math.round(lerp(80, 130, ap(T, 23.0, 0.9)));
+    text(c, '合計', 510, 575, F(700, 34), MUTED); text(c, `${sum}万円`, 960, 575, F(900, 46), '#fff', 'right');
+    layer(c, ap(T, 23.5, 0.4), 0, () => { text(c, '−基礎控除', 510, 655, F(700, 34), MUTED); text(c, '110万円', 960, 655, F(900, 46), CYAN, 'right', CYAN, 12); });
+    layer(c, ap(T, 24.1, 0.4), 0, () => {
+      c.save(); c.strokeStyle = 'rgba(95,227,255,0.4)'; c.lineWidth = 2; c.beginPath(); c.moveTo(500, 705); c.lineTo(970, 705); c.stroke(); c.restore();
+      text(c, '＝対象', 510, 768, F(700, 34), MUTED); text(c, '20万円', 960, 768, F(900, 62), GOLD, 'right', GOLD, 24);
+      text(c, '税額計算の対象', 960, 838, F(700, 28), GOLD, 'right');
+    });
+  });
+  layer(c, ap(T, 24.6, 0.5), 0, () => text(c, '※ほかの贈与・特例がない例', 990, 935, F(400, 26), MUTED, 'right'));
+  note(c, T, 25.2, 1310, [['20万円', GOLD], ['が税額になるわけではないよ。', '#fff']]);
+}
+
+function sP4(c, T) {
+  header(c, T, 29.2, 4, '年内の贈与を一覧に');
+  let [a, dy] = rise(T, 29.6, 0.6);
+  layer(c, a, dy, () => {
+    glass(c, 80, 430, 920, 520);
+    c.save(); c.fillStyle = 'rgba(30,70,130,0.55)'; c.beginPath(); c.roundRect(80, 430, 920, 90, [22, 22, 0, 0]); c.fill(); c.restore();
+    text(c, '受け取った人：あなた', 120, 476, F(900, 38), '#fff');
+    text(c, '2026年', 960, 476, F(700, 32), GOLD, 'right', GOLD, 10);
+    const cols = [['誰から', 120], ['いつ', 335], ['何を', 530], ['いくら', 730]];
+    cols.forEach(([s, x], i) => {
+      const k = ap(T, 30.0 + i * 0.2, 0.3);
+      c.save(); c.strokeStyle = CYAN; c.lineWidth = 3; c.fillStyle = `rgba(95,227,255,${0.9 * k})`; if (k > 0.5) { c.shadowColor = CYAN; c.shadowBlur = 16; }
+      c.beginPath(); c.arc(x + 22, 572, 20, 0, 7); c.fill(); c.stroke(); c.restore();
+      if (k > 0) { c.save(); c.strokeStyle = '#06233a'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(x + 12, 572); c.lineTo(x + 19, 580); c.lineTo(x + 19 + 14 * k, 580 - 16 * k); c.stroke(); c.restore(); }
+      text(c, s, x + 54, 573, F(700, 32), '#fff');
+    });
+    const rows = [['父', '3月', '現金', '80万円', DAD, 31.0], ['母', '12月', '現金', '50万円', MOM, 31.5]];
+    rows.forEach(([who, m, what, amt, col, t0], i) => {
+      const [ra, rdy] = rise(T, t0, 0.4, 20), y = 660 + i * 80;
+      layer(c, ra, rdy, () => {
+        c.save(); c.fillStyle = 'rgba(95,227,255,0.06)'; c.fillRect(110, y - 34, 860, 68); c.restore();
+        text(c, who, 175, y, F(900, 40), col, 'center', col, 14); text(c, m, 380, y, F(700, 38), '#fff', 'center');
+        text(c, what, 575, y, F(700, 38), '#fff', 'center'); text(c, amt, 940, y, F(900, 40), '#fff', 'right');
+      });
+    });
+    const tk = ap(T, 31.8, 0.4);
+    layer(c, tk, 0, () => {
+      c.save(); c.fillStyle = 'rgba(241,199,126,0.14)'; c.strokeStyle = 'rgba(241,199,126,0.7)'; c.lineWidth = 2; c.beginPath(); c.roundRect(110, 820, 860, 90, 14); c.fill(); c.stroke(); c.restore();
+      text(c, '年間合計', 145, 866, F(900, 38), '#fff');
+      text(c, `${Math.round(lerp(0, 130, ap(T, 31.9, 1.0)))}万円`, 940, 866, F(900, 54), GOLD, 'right', GOLD, 22);
+    });
+  });
+  [a, dy] = rise(T, 33.0);
+  layer(c, a, dy, () => {
+    text(c, '記録を確認して、', 540, 1025, F(700, 46), '#fff', 'center');
+    rich(c, [['贈与税の', '#fff'], ['申告が必要か', CYAN], ['確認を。', '#fff']], 540, 1095, F(700, 46), 'center');
+  });
+  note(c, T, 34.0, 1310, [['受け取った人ごとに', GOLD], ['整理しよう。', '#fff']]);
+}
+
+function sEnd(c, T) {
+  let [a, dy] = rise(T, 36.6, 0.6, 50);
+  layer(c, a, dy, () => {
+    glass(c, 60, 290, 960, 230, 24, 'rgba(241,199,126,0.9)', 'rgba(241,199,126,0.4)');
+    text(c, '年末の贈与は、', 540, 360, F(900, 58), '#fff', 'center');
+    rich(c, [['受け取る人ごとに', GOLD], ['年間合計を確認。', '#fff']], 540, 448, F(900, 54), 'center');
+  });
+  const m = ap(T, 37.0, 0.8);
+  drawMascot(c, T, 290, 600 + (1 - m) * 80, 500, m);
+  [a, dy] = rise(T, 38.0);
+  layer(c, a, dy, () => {
+    const L = [['※暦年課税の基本例。相続時精算課税や', 1250], ['　各種特例は別途確認。', 1300], ['※生活費・教育費は、通常必要な額を必要な', 1370], ['　都度直接使う場合など非課税。', 1420]];
+    for (const [s, y] of L) text(c, s, 100, y, F(400, 34), 'rgba(210,225,240,0.9)');
+  });
+  [a, dy] = rise(T, 38.6);
+  layer(c, a, dy, () => {
+    c.save(); const g = c.createLinearGradient(100, 0, 980, 0); g.addColorStop(0, 'rgba(95,227,255,0)'); g.addColorStop(0.5, 'rgba(95,227,255,0.6)'); g.addColorStop(1, 'rgba(95,227,255,0)');
+    c.fillStyle = g; c.fillRect(100, 1480, 880, 2); c.restore();
+    text(c, '2026年分｜出典：国税庁 No.4410・No.4402・No.4405', 540, 1530, F(400, 28), MUTED, 'center');
+    text(c, '2026年12月7日確認', 540, 1574, F(400, 28), MUTED, 'center');
+  });
+}
+
+/* ---------- 合成 ---------- */
+function render(T) {
+  // 背景：都市（冒頭とまとめ）とデータ波形（POINT）
+  const city = 1 - smooth(5.4, 6.6, T) + smooth(35.6, 36.8, T);
+  if (city < 0.999) drawWaveBg(cw, T);
+  if (city > 0.001) drawB(cc, T < 20 ? 1.5 + T * 0.9 : 3 + (T - 36) * 0.75);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none'; ctx.globalAlpha = 1;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  if (city < 0.999) { ctx.globalAlpha = 1; ctx.drawImage(bgWaveC, 0, 0); }
+  if (city > 0.001) { ctx.globalAlpha = clamp(city, 0, 1); ctx.drawImage(bgCityC, 0, 0); }
+  ctx.globalAlpha = 1;
+  // 文字を読みやすくするための上部グラデーション
+  let g = ctx.createLinearGradient(0, 0, 0, H);
+  const dark = 0.55 + 0.25 * clamp(city, 0, 1);
+  g.addColorStop(0, `rgba(2,6,16,${dark})`); g.addColorStop(0.5, `rgba(2,6,16,${dark * 0.75})`); g.addColorStop(0.75, 'rgba(2,6,16,0.15)'); g.addColorStop(1, 'rgba(2,6,16,0.35)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  // ロゴ（常時）
+  if (logo.complete) { ctx.save(); ctx.globalAlpha = 0.95 * ap(T, 0, 0.6); ctx.shadowColor = 'rgba(95,227,255,0.6)'; ctx.shadowBlur = 14;
+    ctx.drawImage(logo, 76, 140, 240, 240 * logo.height / logo.width); ctx.restore();
+    ctx.save(); ctx.fillStyle = GOLD; ctx.globalAlpha = 0.8; ctx.fillRect(78, 222, 70, 3); ctx.restore(); }
+
+  const S = [[0, 6.2, sTitle], [6.0, 13.15, sP1], [13.0, 20.4, sP2], [20.5, 29.0, sP3], [29.0, 36.2, sP4], [36.3, 99, sEnd]];
+  for (const [s, e, fn] of S) { const a = sceneAlpha(T, s, e); if (a > 0) layer(ctx, a, 0, () => fn(ctx, T)); }
+  // POINT 表示とマスコット（POINT 1〜4）
+  const pIdx = T < 13 ? 0 : T < 20.45 ? 1 : T < 29 ? 2 : 3;
+  const pA = clamp((T - 6.0) / 0.4, 0, 1) * (1 - clamp((T - 35.8) / 0.4, 0, 1));
+  pointDots(ctx, pIdx, pA);
+  drawMascot(ctx, T, 740, 1430, 290, pA, true);
+
+  // ブルーム（半解像度）
+  cbl.globalCompositeOperation = 'source-over'; cbl.filter = 'none'; cbl.clearRect(0, 0, W / 2, H / 2);
+  cbl.filter = 'blur(9px)'; cbl.drawImage(cv, 0, 0, W / 2, H / 2); cbl.filter = 'none';
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35; ctx.drawImage(bloomC, 0, 0, W, H);
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  const fade = smooth(0, 0.4, T) * (1 - smooth(DURATION - 0.5, DURATION, T));
+  if (fade < 1) { ctx.fillStyle = `rgba(0,0,0,${1 - fade})`; ctx.fillRect(0, 0, W, H); }
+}
+window.render = render; window.DURATION = DURATION;
+window.ready = Promise.all([
+  document.fonts.load(F(400, 20)), document.fonts.load(F(700, 20)), document.fonts.load(F(900, 20)),
+  new Promise(r => mascot.complete ? r() : mascot.onload = r), new Promise(r => logo.complete ? r() : logo.onload = r)]);
+if (!location.search.includes('capture')) window.ready.then(() => {
+  const t0 = performance.now();
+  const loop = () => { render(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); };
+  loop();
+});
+</script></body></html>
