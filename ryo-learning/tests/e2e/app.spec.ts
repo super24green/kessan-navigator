@@ -84,6 +84,9 @@ test.describe("スマートフォン", () => {
     await page.goto("/settings");
     await page.getByRole("radio", { name: "20問" }).click();
     await page.getByLabel("復習通知の時刻").fill("21:15");
+    // 端末保存（IndexedDB）は非同期のため、書き込み完了を待ってから再読込する
+    await page.getByLabel("復習通知の時刻").blur();
+    await page.waitForTimeout(300);
     await page.reload();
     await expect(page.getByRole("radio", { name: "20問" })).toHaveAttribute("aria-checked", "true");
     await expect(page.getByLabel("復習通知の時刻")).toHaveValue("21:15");
@@ -121,7 +124,7 @@ test.describe("スマートフォン", () => {
     await expect(page).toHaveURL(/\/$/);
   });
 
-  test("AI未設定時は明示し、外部APIを呼ばない", async ({ page, request }) => {
+  test("AI未設定時は外部APIを呼ばず、AIアプリ連携（追加料金なし）を使う", async ({ page, request }) => {
     const s = await request.get("/api/ai/status");
     expect((await s.json()).configured).toBe(false);
     const r = await request.post("/api/ai/tutor", { data: {}, headers: { origin: "http://127.0.0.1:3100", "sec-fetch-site": "same-origin" } });
@@ -130,11 +133,41 @@ test.describe("スマートフォン", () => {
     expect(x.status()).toBe(403);
     await page.goto("/practice");
     await page.getByRole("link").filter({ hasText: "扶養" }).first().click();
-    await expect(page.getByText(/AI機能は未設定です/)).toBeVisible();
+    // API未設定時は、契約中の Claude / ChatGPT アプリへ質問文を渡す（追加料金なし）
+    await expect(page.getByTestId("handoff-mode")).toBeVisible();
+    await expect(page.getByRole("button", { name: "AIに評価してもらう" })).toHaveCount(0);
     await page.getByLabel("あなたの説明").fill("所得税では給与収入が一定額以下なら配偶者控除の対象になります。");
-    await expect(page.getByRole("button", { name: "AIに評価してもらう" })).toBeDisabled();
+    const claude = page.getByRole("link", { name: "Claudeで開く" });
+    await expect(claude).toHaveAttribute("href", /^https:\/\/claude\.ai\/new/);
+    await expect(page.getByRole("link", { name: "ChatGPTで開く" })).toHaveAttribute("href", /^https:\/\/chatgpt\.com\//);
+    await page.getByRole("button", { name: "質問文を表示" }).click();
+    await expect(page.getByLabel("質問文")).toHaveValue(/配偶者控除の対象になります/);
     await page.getByRole("button", { name: "模範解答で自己採点" }).click();
     await expect(page.getByRole("group", { name: "理解度" })).toBeVisible();
+  });
+
+  test("AIアプリ連携：用語の質問文を作り、貼り付けた教材案を確認待ちに登録できる", async ({ page }) => {
+    await page.goto("/dictionary");
+    await page.getByRole("link").filter({ hasText: "減価償却" }).first().click();
+    await expect(page.getByTestId("handoff-mode")).toBeVisible();
+    await page.getByRole("button", { name: "もっとやさしく" }).click();
+    await expect(page.getByRole("link", { name: "Claudeで開く" })).toHaveAttribute("href", /claude\.ai\/new\?q=/);
+
+    await page.goto("/manage");
+    await page.getByRole("tab", { name: "AI教材生成" }).click();
+    await page.getByLabel("テーマ").fill("役員給与の基本");
+    await page.getByRole("button", { name: /依頼文を作る/ }).click();
+    await expect(page.getByTestId("ai-handoff")).toBeVisible();
+    const item = {
+      term: "E2E連携テスト用語", reading: "いーつーいー", summary: "連携テスト用の定義です。", detail: "連携テスト用の詳しい解説です。".repeat(3),
+      purpose: "目的です。", example: "例：100万円の場合。", usage: "決算で使います。", pitfalls: "注意点です。", related: [], sources: [],
+      fiscalYear: null, level: 1, uncertain: [],
+      question: { type: "truefalse", prompt: "E2E連携テスト用語は定義どおりである。", explanation: "そのとおりです。", answerText: "", answerBool: true, choices: [] },
+    };
+    await page.getByLabel(/AIの回答を貼り付け/).fill("```json\n" + JSON.stringify({ items: [item] }) + "\n```");
+    await page.getByRole("button", { name: "確認待ちに登録" }).click();
+    await expect(page.getByText(/1件の教材案を確認待ちに追加しました/)).toBeVisible();
+    await expect(page.getByText(/AIアプリで作成：役員給与の基本/)).toBeVisible();
   });
 
   test("セキュリティヘッダー", async ({ request }) => {

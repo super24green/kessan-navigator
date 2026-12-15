@@ -11,6 +11,8 @@ import { containsSensitiveData } from "@/lib/security/sensitive";
 import { useOnline } from "@/hooks/useOnline";
 import { Button, Notice } from "./ui";
 import { IconChat } from "./icons";
+import { AiHandoff } from "./ai-handoff";
+import { tutorPrompt } from "@/lib/ai/handoff";
 
 export interface LearnerContext {
   answers: number;
@@ -31,6 +33,9 @@ export function AiTutor({ term, related, learner }: { term: Term; related: Term[
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const [handoff, setHandoff] = useState<string | null>(null);
+  /** API が使えないときは、契約中の Claude・ChatGPT アプリに質問を渡す（追加料金なし） */
+  const handoffMode = aiOk === false;
 
   useEffect(() => {
     getConversationsForTerm(term.id).then((cs) => setConv(cs.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0] ?? null));
@@ -39,10 +44,15 @@ export function AiTutor({ term, related, learner }: { term: Term; related: Term[
 
   async function ask(mode: TutorMode, text?: string) {
     setError(null);
-    if (!online) return setError(aiErrorMessage("offline"));
+    if (!online && !handoffMode) return setError(aiErrorMessage("offline"));
     const question = (text ?? "").trim();
     if (mode === "free" && !question) return;
     if (question && containsSensitiveData(question)) return setError(aiErrorMessage("sensitive"));
+    if (handoffMode) {
+      setHandoff(tutorPrompt({ term, mode, question, compare: mode === "difference" ? related.find((r) => r.id === compareId) : undefined, learner }));
+      setInput("");
+      return;
+    }
     const label = mode === "free" ? question : mode === "difference" ? `「${related.find((r) => r.id === compareId)?.term ?? ""}」との違いを説明して` : TUTOR_MODES[mode];
     const history = (conv?.messages ?? []).slice(-6);
     const userMsg: AiMessage = { role: "user", content: label, at: new Date().toISOString() };
@@ -99,14 +109,14 @@ export function AiTutor({ term, related, learner }: { term: Term; related: Term[
         AIチューター
       </h2>
       <p className="mt-1 text-xs text-muted">{AI_DISCLAIMER}</p>
-      {aiOk === false && (
-        <Notice tone="info" className="mt-2">
-          {aiReason}
-        </Notice>
+      {handoffMode && (
+        <p className="mt-2 text-xs text-muted" data-testid="handoff-mode">
+          ボタンを押すと質問文を作り、お使いの Claude / ChatGPT アプリで開きます（追加料金なし）。
+        </p>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
         {(["simpler", "numbers", "journal", "client"] as TutorMode[]).map((m) => (
-          <Button key={m} variant="secondary" size="sm" disabled={busy || aiOk === false} onClick={() => ask(m)}>
+          <Button key={m} variant="secondary" size="sm" disabled={busy || aiOk === null} onClick={() => ask(m)}>
             {TUTOR_MODES[m]}
           </Button>
         ))}
@@ -120,9 +130,14 @@ export function AiTutor({ term, related, learner }: { term: Term; related: Term[
               </option>
             ))}
           </select>
-          <Button variant="secondary" size="sm" disabled={busy || aiOk === false} onClick={() => ask("difference")}>
+          <Button variant="secondary" size="sm" disabled={busy || aiOk === null} onClick={() => ask("difference")}>
             との違い
           </Button>
+        </div>
+      )}
+      {handoff && (
+        <div className="mt-3">
+          <AiHandoff prompt={handoff} />
         </div>
       )}
       <div className="mt-3 space-y-3 max-h-[28rem] overflow-y-auto" aria-live="polite">
@@ -154,8 +169,8 @@ export function AiTutor({ term, related, learner }: { term: Term; related: Term[
           aria-label="AIへの質問"
           className="h-11 flex-1 rounded-2xl border border-subtle surface px-3 text-sm"
         />
-        <Button type="submit" disabled={busy || !input.trim() || aiOk === false}>
-          送信
+        <Button type="submit" disabled={busy || !input.trim() || aiOk === null}>
+          {handoffMode ? "質問文を作る" : "送信"}
         </Button>
       </form>
     </section>

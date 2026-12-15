@@ -15,6 +15,8 @@ import type { Evaluation } from "@/lib/ai/schemas";
 import { getDeviceId, recordReview } from "@/lib/db/local";
 import { containsSensitiveData } from "@/lib/security/sensitive";
 import { uuid } from "@/lib/id";
+import { AiHandoff } from "@/components/ai-handoff";
+import { evaluatePrompt } from "@/lib/ai/handoff";
 
 const SCORE_LABEL: Record<keyof Evaluation["scores"], string> = { accuracy: "正確性", clarity: "わかりやすさ", coverage: "抜け漏れ", terminology: "専門用語", practicality: "実務の注意点" };
 
@@ -117,10 +119,20 @@ function SimulationRunner({ q, onDone, scheduler }: { q: SimulationQuestion; onD
         />
         <p className="text-right text-xs text-muted">{answer.length}/4000</p>
       </div>
-      {!revealed && aiOk === false && <Notice tone="info">{aiReason}模範解答での自己採点は使えます。</Notice>}
-      {!revealed && (
+      {!revealed && aiOk === false && (
+        <div className="space-y-2">
+          <p className="text-xs text-muted" data-testid="handoff-mode">
+            AI評価は、お使いの Claude / ChatGPT アプリで受けられます（追加料金なし）。模範解答での自己採点もできます。
+          </p>
+          {answer.trim().length >= 10 ? <AiHandoff prompt={evaluatePrompt(q, answer)} title="AIアプリで評価してもらう" /> : <p className="text-xs text-muted">10文字以上書くと、AIアプリ用の評価依頼文を作れます。</p>}
+          <Button variant="secondary" className="w-full" onClick={() => setRevealed(true)} disabled={answer.trim().length < 10}>
+            模範解答で自己採点
+          </Button>
+        </div>
+      )}
+      {!revealed && aiOk !== false && (
         <div className="grid grid-cols-2 gap-2">
-          <Button onClick={evaluate} disabled={busy || answer.trim().length < 10 || aiOk === false}>
+          <Button onClick={evaluate} disabled={busy || answer.trim().length < 10 || aiOk === null}>
             {busy ? "AIが評価中…" : "AIに評価してもらう"}
           </Button>
           <Button variant="secondary" onClick={() => setRevealed(true)} disabled={answer.trim().length < 10}>
