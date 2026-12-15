@@ -1,9 +1,11 @@
 import { makeCategory, S } from "../builders";
 import type { LegalSource } from "../types";
+import { extraQuestions, extraTerms } from "./lifeins-extra";
 
 /**
  * 生命保険（生命保険募集人 一般課程試験 対策）。
  * 試験範囲の基本（仕組み・商品・契約・募集ルール・税金・社会保障）を収録。
+ * 一般課程テキストの単元（①〜㉚、乗合代理店の単元は除く）に合わせた追加分は lifeins-extra.ts。
  * 数値・ルールは法令と国税庁資料で確認できる範囲に限り、約款で会社ごとに異なる点はその旨を明記している。
  */
 const { term, fc, mc, tf, cz, jn, nm, sim } = makeCategory("lifeins");
@@ -19,7 +21,7 @@ const L = {
   ichiji: { title: "No.1490 一時所得", url: "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1490.htm", publisher: "国税庁" } satisfies LegalSource,
 };
 
-export const terms = [
+const baseTerms = [
   term({
     id: "li-shikumi",
     term: "生命保険の仕組み（大数の法則・収支相等の原則）",
@@ -310,7 +312,7 @@ export const terms = [
   }),
 ];
 
-export const questions = [
+const baseQuestions = [
   // 仕組み
   tf("li-q001", "li-shikumi", 1, "大数の法則とは、個々の人の死亡時期は予測できないが、大勢を集めると死亡率がほぼ一定になるという経験則である。", true, "生命保険の保険料はこの法則に基づく生命表を使って計算します。"),
   tf("li-q002", "li-shikumi", 1, "収支相等の原則とは、契約者一人ひとりが払い込む保険料の総額と、その人が受け取る保険金の額が等しくなるようにする原則である。", false, "一人ひとりではなく、契約者全体の保険料総額（＋運用益）と保険金等の支払総額（＋経費）が等しくなるようにする原則です。"),
@@ -529,3 +531,7 @@ export const questions = [
     explanation: "公的保障を正しく説明したうえで、不足する部分を民間保険で補うという考え方を示すのがポイントです。必要以上に不安をあおる説明は避けます。",
   }),
 ];
+
+/** 一般課程テキストの単元に合わせた追加分（lifeins-extra.ts）を合わせて100問 */
+export const terms = [...baseTerms, ...extraTerms];
+export const questions = [...baseQuestions, ...extraQuestions];
