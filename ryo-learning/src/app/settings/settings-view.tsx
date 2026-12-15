@@ -1,0 +1,378 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useApp } from "@/components/providers";
+import { Button, Card, Notice, PageHeader, SectionTitle } from "@/components/ui";
+import { CATEGORIES } from "@/lib/content/categories";
+import { GOAL_OPTIONS, type NotifyPrefs } from "@/lib/settings";
+import { exportAll, importAll, wipeLocal, type ImportSummary } from "@/lib/backup";
+import { checkPushSupport, readEnv, urlBase64ToUint8Array, type PushSupport } from "@/lib/notify/support";
+import { buildReminderIcs } from "@/lib/notify/ics";
+import { publicConfig } from "@/lib/config";
+import { PUSH_FLAG } from "@/components/local-notifier";
+import { signOut } from "@/lib/account";
+
+const input = "rounded-xl border border-subtle surface px-3 py-2";
+
+function download(name: string, text: string, type: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function Seg<T extends string | number>({ value, options, onChange, label }: { value: T; options: { v: T; l: string }[]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex rounded-xl surface-2 p-1">
+      {options.map((o) => (
+        <button
+          key={String(o.v)}
+          role="radio"
+          aria-checked={value === o.v}
+          onClick={() => onChange(o.v)}
+          className={`tap flex-1 rounded-lg px-3 py-2 text-sm font-medium ${value === o.v ? "surface shadow-sm text-accent" : "text-muted"}`}
+        >
+          {o.l}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Toggle({ checked, onChange, label, testId }: { checked: boolean; onChange: (v: boolean) => void; label: string; testId?: string }) {
+  return (
+    <label className="flex items-center justify-between gap-3 py-2">
+      <span className="text-sm">{label}</span>
+      <input type="checkbox" role="switch" data-testid={testId} checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-5 w-9 accent-[var(--color-accent-500)]" />
+    </label>
+  );
+}
+
+export function SettingsView() {
+  const { settings, updateSetting, sync, runSync, scheduler } = useApp();
+  const router = useRouter();
+  const [support, setSupport] = useState<PushSupport | null>(null);
+  const [notifyMsg, setNotifyMsg] = useState<{ tone: "ok" | "error" | "info"; text: string } | null>(null);
+  const [dataMsg, setDataMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [wipeOnLogout, setWipeOnLogout] = useState(true);
+  const [deleteText, setDeleteText] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+  const cloud = sync.mode === "cloud";
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- ブラウザ環境の判定はマウント後にしか行えない
+    setSupport(checkPushSupport(readEnv(cloud, Boolean(publicConfig.vapidPublicKey))));
+  }, [cloud]);
+
+  const setNotify = async (patch: Partial<NotifyPrefs>) => {
+    const next = { ...settings.notify, ...patch };
+    await updateSetting("notify", next);
+    if (cloud && sync.userEmail) {
+      // サーバー側の送信時刻も更新（失敗しても端末の設定は保存済み）
+      fetch("/api/push/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prefs: next }) }).catch(() => undefined);
+    }
+  };
+
+  async function enableNotifications() {
+    setBusy(true);
+    setNotifyMsg(null);
+    try {
+      if (typeof Notification === "undefined") throw new Error("このブラウザは通知に対応していません。カレンダー登録をお使いください。");
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") throw new Error("通知が許可されませんでした。端末の設定から許可できます。");
+      const prefs = { ...settings.notify, enabled: true };
+      await updateSetting("notify", prefs);
+      const s = checkPushSupport(readEnv(cloud, Boolean(publicConfig.vapidPublicKey)));
+      setSupport(s);
+      if (s.ok) {
+        const reg = await navigator.serviceWorker.register("/sw.js");
+        await navigator.serviceWorker.ready;
+        const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicConfig.vapidPublicKey) }));
+        const res = await fetch("/api/push/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prefs, subscription: sub.toJSON() }) });
+        if (!res.ok) throw new Error((await res.json().catch(() => ({})))?.message ?? "サーバーへの登録に失敗しました");
+        localStorage.setItem(PUSH_FLAG, "1");
+        setNotifyMsg({ tone: "ok", text: "通知を有効にしました。アプリを閉じていても設定時刻に届きます。" });
+      } else {
+        localStorage.removeItem(PUSH_FLAG);
+        setNotifyMsg({ tone: "info", text: `アプリを開いている間の通知を有効にしました。${s.message}` });
+      }
+    } catch (e) {
+      setNotifyMsg({ tone: "error", text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function disableNotifications() {
+    await setNotify({ enabled: false });
+    const reg = await navigator.serviceWorker?.getRegistration();
+    const sub = await reg?.pushManager?.getSubscription();
+    if (sub) {
+      await fetch("/api/push/subscribe", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => undefined);
+      await sub.unsubscribe().catch(() => undefined);
+    }
+    localStorage.removeItem(PUSH_FLAG);
+    setNotifyMsg({ tone: "info", text: "通知をオフにしました。" });
+  }
+
+  async function testPush() {
+    setNotifyMsg(null);
+    if (localStorage.getItem(PUSH_FLAG) === "1") {
+      const r = await fetch("/api/push/test", { method: "POST" });
+      const j = await r.json().catch(() => ({}));
+      setNotifyMsg(r.ok ? { tone: "ok", text: `テスト通知を送信しました（${j.sent}/${j.total}台）` } : { tone: "error", text: j.message ?? "送信に失敗しました" });
+    } else if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      if (reg) await reg.showNotification("RYO LEARNING", { body: "テスト通知です。", icon: "/icons/icon-192.png" });
+      else new Notification("RYO LEARNING", { body: "テスト通知です。" });
+      setNotifyMsg({ tone: "ok", text: "この端末にテスト通知を表示しました。" });
+    } else setNotifyMsg({ tone: "error", text: "先に「通知を有効にする」を押してください。" });
+  }
+
+  async function doExport() {
+    const data = await exportAll();
+    download(`ryo-learning-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data, null, 1), "application/json");
+    setDataMsg({ tone: "ok", text: `書き出しました（学習記録 ${data.data.logs.length} 件）` });
+  }
+
+  async function doImport(file: File) {
+    setBusy(true);
+    try {
+      if (file.size > 30_000_000) throw new Error("ファイルが大きすぎます");
+      const r: ImportSummary = await importAll(JSON.parse(await file.text()), scheduler);
+      setDataMsg({ tone: "ok", text: `復元しました：学習記録 ${r.logsAdded} 件追加、データ ${r.rowsUpdated} 件更新${r.skipped ? `、${r.skipped} 件スキップ（個人情報の可能性または形式不正）` : ""}` });
+      if (cloud) runSync();
+    } catch (e) {
+      setDataMsg({ tone: "error", text: `復元できませんでした：${e instanceof Error ? e.message : String(e)}` });
+    } finally {
+      setBusy(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  async function deleteAccount() {
+    setBusy(true);
+    const r = await fetch("/api/account/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirm: deleteText }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      setBusy(false);
+      return setDataMsg({ tone: "error", text: j.message ?? "削除に失敗しました" });
+    }
+    await signOut({ wipe: true });
+    location.replace("/login?deleted=1"); // 状態を完全に破棄するため再読込
+  }
+
+  const n = settings.notify;
+  return (
+    <div className="space-y-5">
+      <PageHeader title="設定" />
+
+      <section aria-labelledby="s-learn">
+        <SectionTitle>
+          <span id="s-learn">学習</span>
+        </SectionTitle>
+        <Card className="space-y-4">
+          <div>
+            <p className="mb-2 text-sm font-medium">1日の目標（問）</p>
+            <Seg label="1日の目標" value={settings.dailyGoal} options={GOAL_OPTIONS.map((v) => ({ v, l: `${v}問` }))} onChange={(v) => updateSetting("dailyGoal", v)} />
+            <p className="mt-1 text-xs text-muted">復習が多い日は、目標の約2倍までに抑えて残りは翌日以降に回します。</p>
+          </div>
+          <label className="block text-sm font-medium">
+            記憶の定着目標：{Math.round(settings.retention * 100)}%
+            <input type="range" min={0.8} max={0.95} step={0.01} value={settings.retention} onChange={(e) => updateSetting("retention", Number(e.target.value))} className="mt-2 w-full accent-[var(--color-accent-500)]" />
+            <span className="block text-xs font-normal text-muted">高くすると復習の間隔が短くなり、回数が増えます（推奨 90%）。</span>
+          </label>
+          <div>
+            <p className="mb-2 text-sm font-medium">学習する分野（未選択＝すべて）</p>
+            <div className="flex flex-wrap gap-2">
+              {CATEGORIES.map((c) => {
+                const on = settings.studyCategories.includes(c.id);
+                return (
+                  <button
+                    key={c.id}
+                    aria-pressed={on}
+                    onClick={() => updateSetting("studyCategories", on ? settings.studyCategories.filter((x) => x !== c.id) : [...settings.studyCategories, c.id])}
+                    className={`tap rounded-full px-3 py-1.5 text-sm ${on ? "bg-accent-500 text-white" : "surface-2"}`}
+                  >
+                    {c.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <label className="block text-sm font-medium">
+            税制の表示年分
+            <select value={settings.fiscalYearView ?? ""} onChange={(e) => updateSetting("fiscalYearView", e.target.value ? Number(e.target.value) : null)} className={`${input} mt-1 w-full`}>
+              <option value="">最新（教材の適用年度）</option>
+              {[2024, 2025, 2026, 2027].map((y) => (
+                <option key={y} value={y}>
+                  {y}年分（令和{y - 2018}年分）
+                </option>
+              ))}
+            </select>
+            <span className="block text-xs font-normal text-muted">改正前の内容がある用語は、選んだ年分の内容で表示します。</span>
+          </label>
+        </Card>
+      </section>
+
+      <section aria-labelledby="s-look">
+        <SectionTitle>
+          <span id="s-look">表示</span>
+        </SectionTitle>
+        <Card>
+          <Seg
+            label="テーマ"
+            value={settings.theme}
+            options={[
+              { v: "system", l: "自動" },
+              { v: "light", l: "ライト" },
+              { v: "dark", l: "ダーク" },
+            ]}
+            onChange={(v) => updateSetting("theme", v)}
+          />
+        </Card>
+      </section>
+
+      <section aria-labelledby="s-notify">
+        <SectionTitle>
+          <span id="s-notify">通知</span>
+        </SectionTitle>
+        <Card className="space-y-3">
+          {support && !support.ok && <Notice tone="info">{support.message}</Notice>}
+          <div className="flex flex-wrap gap-2">
+            {n.enabled ? (
+              <Button variant="secondary" onClick={disableNotifications} data-testid="notify-off">
+                通知をオフにする
+              </Button>
+            ) : (
+              <Button onClick={enableNotifications} disabled={busy} data-testid="notify-on">
+                通知を有効にする
+              </Button>
+            )}
+            <Button variant="secondary" onClick={testPush} disabled={!n.enabled}>
+              テスト通知
+            </Button>
+            <Button variant="secondary" onClick={() => download("ryo-learning-reminders.ics", buildReminderIcs(n, publicConfig.siteUrl || location.origin), "text/calendar")}>
+              カレンダーに登録（.ics）
+            </Button>
+          </div>
+          <div className="divide-y divide-[var(--border)]">
+            <div className="flex items-center gap-3">
+              <div className="flex-1">
+                <Toggle label="朝：今日のニュース" checked={n.news} onChange={(v) => setNotify({ news: v })} />
+              </div>
+              <input type="time" aria-label="ニュース通知の時刻" value={n.newsTime} onChange={(e) => e.target.value && setNotify({ newsTime: e.target.value })} className={input} />
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="flex-1">
+                <Toggle label="昼：新しい用語" checked={n.newCards} onChange={(v) => setNotify({ newCards: v })} />
+              </div>
+              <input type="time" aria-label="新しい用語通知の時刻" value={n.newTime} onChange={(e) => e.target.value && setNotify({ newTime: e.target.value })} className={input} />
+            </div>
+            <label className="flex items-center justify-between py-2 text-sm">
+              昼に学ぶ新しい用語の数
+              <input type="number" min={1} max={50} value={n.newCount} onChange={(e) => setNotify({ newCount: Math.min(50, Math.max(1, Number(e.target.value) || 5)) })} className={`${input} w-20`} />
+            </label>
+            <div className="flex items-center gap-3">
+              <div className="flex-1">
+                <Toggle label="夜：今日の復習" checked={n.review} onChange={(v) => setNotify({ review: v })} />
+              </div>
+              <input type="time" aria-label="復習通知の時刻" value={n.reviewTime} onChange={(e) => e.target.value && setNotify({ reviewTime: e.target.value })} className={input} />
+            </div>
+          </div>
+          {notifyMsg && <Notice tone={notifyMsg.tone}>{notifyMsg.text}</Notice>}
+          <p className="text-xs text-muted">通知には件数だけを表示し、学習内容は含めません。プッシュ通知が使えない端末では「カレンダーに登録」で毎日のリマインダーを設定できます。</p>
+        </Card>
+      </section>
+
+      <section aria-labelledby="s-data">
+        <SectionTitle>
+          <span id="s-data">データ</span>
+        </SectionTitle>
+        <Card className="space-y-3">
+          <div className="text-sm">
+            {cloud ? (
+              <>
+                <p>
+                  同期：{sync.running ? "同期中…" : sync.lastError ? <span className="text-red-600">エラー（{sync.lastError}）</span> : "正常"}
+                  {sync.pending > 0 && `・未送信 ${sync.pending} 件`}
+                </p>
+                <p className="text-xs text-muted">最終同期：{sync.lastSyncAt ? new Date(sync.lastSyncAt).toLocaleString("ja-JP") : "未実施"}</p>
+              </>
+            ) : (
+              <p>ローカルモード：データはこの端末だけに保存されています。定期的にバックアップを書き出してください。</p>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {cloud && (
+              <Button variant="secondary" onClick={() => runSync()} disabled={sync.running}>
+                今すぐ同期
+              </Button>
+            )}
+            <Button variant="secondary" onClick={doExport} data-testid="export">
+              バックアップを書き出す
+            </Button>
+            <Button variant="secondary" onClick={() => fileRef.current?.click()} disabled={busy}>
+              バックアップから復元
+            </Button>
+            <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" data-testid="import-file" onChange={(e) => e.target.files?.[0] && doImport(e.target.files[0])} />
+          </div>
+          {dataMsg && <Notice tone={dataMsg.tone}>{dataMsg.text}</Notice>}
+          {!cloud && (
+            <Button
+              variant="danger"
+              onClick={async () => {
+                if (confirm("この端末の学習記録・設定・自作教材をすべて削除します。元に戻せません。よろしいですか？")) {
+                  await wipeLocal();
+                  location.replace("/");
+                }
+              }}
+            >
+              この端末のデータをすべて削除
+            </Button>
+          )}
+        </Card>
+      </section>
+
+      {cloud && (
+        <section aria-labelledby="s-account">
+          <SectionTitle>
+            <span id="s-account">アカウント</span>
+          </SectionTitle>
+          <Card className="space-y-3">
+            <p className="text-sm">ログイン中：{sync.userEmail ?? "—"}</p>
+            <label className="flex gap-2 text-sm">
+              <input type="checkbox" checked={wipeOnLogout} onChange={(e) => setWipeOnLogout(e.target.checked)} />
+              ログアウト時にこの端末のデータを消す（共有端末では推奨）
+            </label>
+            {wipeOnLogout && sync.pending > 0 && <Notice tone="warn">未送信のデータが {sync.pending} 件あります。先に「今すぐ同期」を行ってください。</Notice>}
+            <Button
+              variant="secondary"
+              onClick={async () => {
+                await signOut({ wipe: wipeOnLogout });
+                router.replace("/login");
+                router.refresh();
+              }}
+            >
+              ログアウト
+            </Button>
+            <details className="rounded-xl border border-red-300/50 p-3">
+              <summary className="cursor-pointer text-sm font-semibold text-red-600">アカウントを削除</summary>
+              <p className="mt-2 text-sm">アカウントと、サーバーに保存された学習記録・設定・自作教材をすべて削除します。元に戻せません。必要なら先にバックアップを書き出してください。</p>
+              <label className="mt-2 block text-sm">
+                確認のため「削除する」と入力
+                <input value={deleteText} onChange={(e) => setDeleteText(e.target.value)} className={`${input} mt-1 w-full`} />
+              </label>
+              <Button variant="danger" className="mt-2" disabled={deleteText !== "削除する" || busy} onClick={deleteAccount}>
+                完全に削除する
+              </Button>
+            </details>
+          </Card>
+        </section>
+      )}
+    </div>
+  );
+}
