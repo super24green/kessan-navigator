@@ -170,6 +170,33 @@ test.describe("スマートフォン", () => {
     await expect(page.getByText(/AIアプリで作成：役員給与の基本/)).toBeVisible();
   });
 
+  test("目標達成後に「もう1セット」で続けられ、生命保険は別枠で模擬テストができる", async ({ page }) => {
+    await page.goto("/settings");
+    await expect(page.getByRole("radio", { name: "50問" })).toBeVisible();
+    await page.getByRole("radio", { name: "5問" }).click();
+    await page.waitForTimeout(300);
+    // 暗記カードで5問解いて今日の目標を達成する
+    await page.goto("/study/run?mode=type&type=flashcard");
+    for (let i = 1; i <= 5; i++) {
+      await expect(page.getByText(new RegExp(`^${i}/`))).toBeVisible();
+      await page.getByTestId("flashcard").click();
+      await page.locator('[data-grade="3"]').click();
+    }
+    await expect(page.getByTestId("session-done")).toBeVisible();
+    await expect(page.getByTestId("one-more")).toBeVisible();
+    await page.goto("/");
+    await expect(page.getByTestId("start-study")).toContainText("もう1セット（5問）");
+    await page.goto("/study/run?mode=auto");
+    await expect(page.getByText(/今日の目標（5問）は達成済み/)).toBeVisible();
+    await page.getByTestId("one-more").click();
+    await expect(page.getByText(/^1\/5/)).toBeVisible();
+
+    await page.goto("/study");
+    await expect(page.getByTestId("exam-lifeins")).toBeVisible();
+    await page.getByRole("link", { name: /模擬テスト（30問）/ }).click();
+    await expect(page.getByText(/^1\/30/)).toBeVisible();
+  });
+
   test("セキュリティヘッダー", async ({ request }) => {
     const r = await request.get("/");
     const h = r.headers();

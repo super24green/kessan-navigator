@@ -1,9 +1,21 @@
 import type { CategoryId, Question, QuestionType } from "../content/types";
 import type { CardState, ReviewLog } from "./scheduler";
 import { AUTO_TYPES, buildSession, studyDay, weaknessScore, type SessionItem } from "./session";
+import { CATEGORIES } from "../content/categories";
+import { seededRandom, shuffle } from "../text";
 import { groupLogs } from "../stats";
 
-export type StudyMode = "auto" | "weak" | "category" | "type" | "term" | "review";
+/**
+ * auto：今日の目標分 / more：目標達成後のもう1セット（目標と同じ問題数）/ exam：資格試験の模擬テスト
+ */
+export type StudyMode = "auto" | "more" | "weak" | "category" | "type" | "term" | "review" | "exam";
+
+/** 模擬テストの問題数と出題形式（本番に近い ○× と択一） */
+export const EXAM_SIZE = 30;
+const EXAM_TYPES = ["choice", "truefalse"] as const;
+
+/** 資格試験の分野は「今日の学習」には混ぜない（設定で学習分野に選んだ場合だけ混ぜる） */
+export const DAILY_CATEGORY_IDS = CATEGORIES.filter((c) => !c.exam).map((c) => c.id);
 
 export interface PlanRequest {
   mode: StudyMode;
@@ -32,7 +44,19 @@ export function planStudy(questions: Question[], cards: CardState[], logs: Revie
   const doneToday = logs.filter((l) => studyDay(new Date(l.reviewedAt)) === today).length;
   const base = { dueCount: 0, deferredReviews: 0, newAvailable: 0, doneToday };
 
+  const dailyCats = req.studyCategories?.length ? req.studyCategories : DAILY_CATEGORY_IDS;
+
   switch (req.mode) {
+    case "exam": {
+      const pool = questions.filter((q) => q.category === req.category && (EXAM_TYPES as readonly string[]).includes(q.type) && q.status !== "pending_review" && q.status !== "rejected");
+      const picked = shuffle(pool, seededRandom(now.toISOString())).slice(0, EXAM_SIZE);
+      return { ...base, items: picked.map((q) => ({ questionId: q.id, reason: states.get(q.id) ? "review" : "new" })) };
+    }
+    case "more": {
+      // 目標達成後の追加分：今日すでに解いた数は差し引かず、目標と同じ数を出す
+      const plan = buildSession(questions, states, byQ, { dailyGoal: req.dailyGoal, now, seed: now.toISOString(), categories: dailyCats });
+      return { ...base, ...plan };
+    }
     case "weak": {
       const scored = questions
         .filter((q) => AUTO_TYPES.includes(q.type))
@@ -61,11 +85,13 @@ export function planStudy(questions: Question[], cards: CardState[], logs: Revie
       return { ...base, ...plan };
     }
     default: {
+      // 今日の目標を達成済みなら空にして、画面で「もう1セット」を案内する
+      if (doneToday >= req.dailyGoal) return { ...base, items: [] };
       const plan = buildSession(questions, states, byQ, {
         dailyGoal: req.dailyGoal,
         doneToday,
         now,
-        categories: req.studyCategories?.length ? req.studyCategories : undefined,
+        categories: dailyCats,
       });
       return { ...base, ...plan };
     }

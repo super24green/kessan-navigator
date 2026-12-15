@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { CATEGORIES, SEED_QUESTIONS, SEED_TERMS, SEED_TERM_MAP } from "@/lib/content";
+import { CATEGORIES, SEED_QUESTIONS, SEED_TERMS, SEED_TERM_MAP, TOTAL_TARGET } from "@/lib/content";
 import { validateAll } from "@/lib/content/validate";
 import { containsSensitiveData } from "@/lib/security/sensitive";
 
 describe("seed content", () => {
-  it("has 420 questions matching per-category targets", () => {
-    expect(SEED_QUESTIONS).toHaveLength(420);
+  it("has questions matching per-category targets (470 in total)", () => {
+    expect(SEED_QUESTIONS).toHaveLength(TOTAL_TARGET);
+    expect(TOTAL_TARGET).toBe(470);
     for (const c of CATEGORIES) {
       expect(SEED_QUESTIONS.filter((q) => q.category === c.id).length, c.name).toBe(c.target);
     }

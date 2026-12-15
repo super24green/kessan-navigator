@@ -28,4 +28,4 @@ export const DEFAULT_SETTINGS: AppSettings = {
   notify: { enabled: false, news: true, newsTime: "08:00", newCards: true, newTime: "12:30", newCount: 5, review: true, reviewTime: "19:00" },
 };
 
-export const GOAL_OPTIONS = [5, 10, 20] as const;
+export const GOAL_OPTIONS = [5, 10, 20, 30, 50] as const;

@@ -10,7 +10,24 @@ export const CATEGORIES: Category[] = [
   { id: "consumption", name: "消費税", short: "消費", glyph: "消", target: 50, order: 7, description: "課税区分、納税義務、インボイス制度、簡易課税" },
   { id: "analysis", name: "財務分析・経営", short: "分析", glyph: "析", target: 40, order: 8, description: "収益性・安全性・効率性の指標、損益分岐点、資金繰り" },
   { id: "economy", name: "経済・金融", short: "経済", glyph: "経", target: 50, order: 9, description: "金利、物価、為替、GDP、金融政策、家計と投資" },
+  {
+    id: "lifeins",
+    name: "生命保険（一般課程試験）",
+    short: "生保",
+    glyph: "保",
+    target: 50,
+    order: 10,
+    description: "生命保険募集人 一般課程試験の対策：仕組み、商品、契約、募集ルール、税金、社会保障",
+    exam: {
+      name: "生命保険募集人 一般課程試験",
+      passRate: 0.8,
+      note: "合格基準・出題形式・試験日は、所属会社と生命保険協会の案内で必ず確認してください。ここでの合格ラインは練習用の目安です。",
+    },
+  },
 ];
+
+/** 資格試験対策の分野 */
+export const EXAM_CATEGORIES = CATEGORIES.filter((c) => c.exam);
 
 export const CATEGORY_MAP: Record<CategoryId, Category> = Object.fromEntries(
   CATEGORIES.map((c) => [c.id, c]),

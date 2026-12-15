@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SEED_QUESTIONS, SEED_TERMS } from "@/lib/content";
-import { planStudy } from "@/lib/learning/plan";
+import { EXAM_SIZE, planStudy } from "@/lib/learning/plan";
 import { computeStats } from "@/lib/stats";
 import { applyReview, type CardState, type ReviewLog } from "@/lib/learning/scheduler";
 import { TermIndex } from "@/lib/search";
@@ -24,8 +24,8 @@ describe("出題計画", () => {
     expect(new Set(p.items.map((i) => i.questionId)).size).toBe(10);
   });
 
-  it("目標 5/10/20 で出題数が変わる", () => {
-    for (const g of [5, 10, 20]) expect(planStudy(SEED_QUESTIONS, [], [], { mode: "auto", dailyGoal: g, now: NOW }).items.length).toBe(g);
+  it("目標 5/10/20/30/50 で出題数が変わる", () => {
+    for (const g of [5, 10, 20, 30, 50]) expect(planStudy(SEED_QUESTIONS, [], [], { mode: "auto", dailyGoal: g, now: NOW }).items.length).toBe(g);
   });
 
   it("期限が来た復習を優先し、多すぎる復習は先送りする", () => {
@@ -45,6 +45,26 @@ describe("出題計画", () => {
     const p = planStudy(SEED_QUESTIONS, replay(logs), logs, { mode: "weak", dailyGoal: 10, now: NOW });
     expect(p.items.map((i) => i.questionId)).toContain(a.id);
     expect(p.items.map((i) => i.questionId)).not.toContain(b.id);
+  });
+
+  it("今日の目標を達成したら自動出題は空になり、「もう1セット」は目標と同じ数を出す", () => {
+    const done = SEED_QUESTIONS.filter((q) => q.type === "choice").slice(0, 10);
+    const logs = done.map((q, i) => mk(q.id, `2026-12-14T0${Math.floor(i / 6)}:${String((i % 6) * 10).padStart(2, "0")}:00.000Z`, 3));
+    const cards = replay(logs);
+    expect(planStudy(SEED_QUESTIONS, cards, logs, { mode: "auto", dailyGoal: 10, now: NOW }).items).toHaveLength(0);
+    const more = planStudy(SEED_QUESTIONS, cards, logs, { mode: "more", dailyGoal: 10, now: NOW });
+    expect(more.items).toHaveLength(10);
+  });
+
+  it("資格試験（生命保険）は今日の学習に混ざらず、模擬テストは○×と択一だけを出す", () => {
+    const map = new Map(SEED_QUESTIONS.map((q) => [q.id, q]));
+    const daily = planStudy(SEED_QUESTIONS, [], [], { mode: "auto", dailyGoal: 50, now: NOW });
+    expect(daily.items.some((i) => map.get(i.questionId)!.category === "lifeins")).toBe(false);
+    const chosen = planStudy(SEED_QUESTIONS, [], [], { mode: "auto", dailyGoal: 10, now: NOW, studyCategories: ["lifeins"] });
+    expect(chosen.items.every((i) => map.get(i.questionId)!.category === "lifeins")).toBe(true);
+    const exam = planStudy(SEED_QUESTIONS, [], [], { mode: "exam", category: "lifeins", dailyGoal: 10, now: NOW });
+    expect(exam.items).toHaveLength(EXAM_SIZE);
+    expect(exam.items.every((i) => ["choice", "truefalse"].includes(map.get(i.questionId)!.type) && map.get(i.questionId)!.category === "lifeins")).toBe(true);
   });
 
   it("分野指定ではその分野だけを出す", () => {
