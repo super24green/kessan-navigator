@@ -60,7 +60,8 @@ test.describe("スマートフォン", () => {
     for (let i = 0; i < 2; i++) {
       await accounts.nth(i).selectOption({ index: 1 });
       await page.getByLabel("金額").nth(i).fill("10000");
-      await page.getByLabel("消費税区分").nth(i).selectOption({ index: 1 });
+      // 簿記3級の仕訳は消費税区分の欄がない
+      if (await page.getByLabel("消費税区分").count()) await page.getByLabel("消費税区分").nth(i).selectOption({ index: 1 });
     }
     await page.getByRole("button", { name: "採点する" }).click();
     await expect(page.getByText(/部分点 \d+%/)).toBeVisible();
@@ -193,8 +194,24 @@ test.describe("スマートフォン", () => {
 
     await page.goto("/study");
     await expect(page.getByTestId("exam-lifeins")).toBeVisible();
-    await page.getByRole("link", { name: /模擬テスト（30問）/ }).click();
+    await expect(page.getByTestId("exam-taxplan")).toBeVisible();
+    await expect(page.getByTestId("exam-boki3")).toBeVisible();
+    await page.getByTestId("exam-lifeins").getByRole("link", { name: /模擬テスト（30問）/ }).click();
     await expect(page.getByText(/^1\/30/)).toBeVisible();
+  });
+
+  test("簿記3級の仕訳問題は消費税区分なしで入力・採点できる", async ({ page }) => {
+    await page.goto("/study/run?mode=term&term=b3-genkin");
+    await expect(page.getByText(/残高より3,000円少なかった/)).toBeVisible();
+    await expect(page.getByLabel("消費税区分")).toHaveCount(0);
+    const accounts = page.getByLabel("勘定科目");
+    const amounts = page.getByLabel("金額");
+    await accounts.nth(0).selectOption("現金過不足");
+    await amounts.nth(0).fill("3000");
+    await accounts.nth(1).selectOption("現金");
+    await amounts.nth(1).fill("3000");
+    await page.getByRole("button", { name: "採点する" }).click();
+    await expect(page.getByText(/正解/).first()).toBeVisible();
   });
 
   test("ふりがな：難しい言葉に読みが付き、自分で読みを追加・非表示にできる", async ({ page }) => {

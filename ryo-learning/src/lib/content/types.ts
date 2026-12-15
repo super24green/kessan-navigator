@@ -14,6 +14,8 @@ export const CATEGORY_IDS = [
   "analysis",
   "economy",
   "lifeins",
+  "taxplan",
+  "boki3",
 ] as const;
 export type CategoryId = (typeof CATEGORY_IDS)[number];
 
@@ -28,7 +30,13 @@ export interface Category {
   /** UI のアイコン用（絵文字ではなく1文字のラベル） */
   glyph: string;
   /** 資格試験対策の分野（「今日の学習」とは別枠で、模擬テストを用意する） */
-  exam?: { name: string; passRate: number; note: string };
+  exam?: {
+    name: string;
+    passRate: number;
+    note: string;
+    /** 模擬テストに出す形式（省略時は ○× と択一） */
+    types?: QuestionType[];
+  };
 }
 
 /** 1=初級 2=中級 3=実務応用 */
@@ -193,6 +201,8 @@ export interface JournalQuestion extends BaseQuestion {
   accountOptions: string[];
   /** 他に妥当な処理がある場合の説明 */
   alternatives?: string;
+  /** 消費税区分を問わない（簿記検定形式など）。入力欄を出さず、採点でも比べない */
+  noTax?: boolean;
 }
 export interface NumericQuestion extends BaseQuestion {
   type: "numeric";

@@ -65,6 +65,9 @@ describe("出題計画", () => {
     const exam = planStudy(SEED_QUESTIONS, [], [], { mode: "exam", category: "lifeins", dailyGoal: 10, now: NOW });
     expect(exam.items).toHaveLength(EXAM_SIZE);
     expect(exam.items.every((i) => ["choice", "truefalse"].includes(map.get(i.questionId)!.type) && map.get(i.questionId)!.category === "lifeins")).toBe(true);
+    const boki = planStudy(SEED_QUESTIONS, [], [], { mode: "exam", category: "boki3", dailyGoal: 10, now: NOW });
+    expect(boki.items.length).toBe(30);
+    expect(boki.items.every((i) => map.get(i.questionId)!.category === "boki3" && ["choice", "truefalse", "journal", "numeric"].includes(map.get(i.questionId)!.type))).toBe(true);
   });
 
   it("分野指定ではその分野だけを出す", () => {

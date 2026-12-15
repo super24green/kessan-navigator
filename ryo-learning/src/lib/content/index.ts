@@ -9,6 +9,8 @@ import * as consumption from "./data/consumption";
 import * as analysis from "./data/analysis";
 import * as economy from "./data/economy";
 import * as lifeins from "./data/lifeins";
+import * as taxplan from "./data/taxplan";
+import * as boki3 from "./data/boki3";
 
 export * from "./types";
 export { CATEGORIES, CATEGORY_MAP, EXAM_CATEGORIES, TOTAL_TARGET } from "./categories";
@@ -24,6 +26,8 @@ const MODULES: Record<CategoryId, { terms: Term[]; questions: Question[] }> = {
   analysis,
   economy,
   lifeins,
+  taxplan,
+  boki3,
 };
 
 /** 同梱の初期教材（不変）。利用者の追加・編集分は content-store で重ね合わせる。 */

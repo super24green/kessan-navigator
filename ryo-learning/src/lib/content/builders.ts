@@ -168,6 +168,7 @@ export function makeCategory(category: CategoryId) {
       options: string[];
       explanation: string;
       alternatives?: string;
+      noTax?: boolean;
     },
   ): JournalQuestion => {
     const lines: JournalLine[] = o.lines.map(([s, account, amount, tax]) => ({
@@ -185,6 +186,7 @@ export function makeCategory(category: CategoryId) {
       lines,
       accountOptions: [...accounts],
       alternatives: o.alternatives,
+      ...(o.noTax ? { noTax: true } : {}),
     };
   };
 

@@ -32,7 +32,7 @@ export function JournalView({ q, onAnswered, intervals, termName }: { q: Journal
   const submit = () => {
     const filled = rows.filter((r) => r.account);
     if (!filled.some((r) => r.side === "debit") || !filled.some((r) => r.side === "credit")) return setError("借方と貸方の両方を入力してください。");
-    if (filled.some((r) => parseJapaneseNumber(r.amount) === null || !r.tax)) return setError("入力した行の金額と税区分を入力してください。");
+    if (filled.some((r) => parseJapaneseNumber(r.amount) === null || (!q.noTax && !r.tax))) return setError(q.noTax ? "入力した行の金額を入力してください。" : "入力した行の金額と税区分を入力してください。");
     setError("");
     setResult(gradeJournal(q, inputs));
   };
@@ -45,14 +45,14 @@ export function JournalView({ q, onAnswered, intervals, termName }: { q: Journal
           <span className="font-semibold">取引の背景：</span>
           <Furi text={q.background} />
         </p>
-        <div>
+        {q.assumptions.length > 0 && <div>
           <span className="font-semibold">前提条件：</span>
           <ul className="list-disc pl-5">
             {q.assumptions.map((a) => (
               <li key={a}><Furi text={a} /></li>
             ))}
           </ul>
-        </div>
+        </div>}
       </div>
 
       <div className="mt-4 space-y-3" aria-label="仕訳入力">
@@ -88,12 +88,13 @@ export function JournalView({ q, onAnswered, intervals, termName }: { q: Journal
               className="h-10 rounded-xl border border-subtle surface px-3 tabular-nums col-span-1 w-32"
             />
             <div className="flex gap-2">
-              <select aria-label="消費税区分" value={r.tax} onChange={(e) => update(i, { tax: e.target.value as TaxCategory })} className="h-10 flex-1 rounded-xl border border-subtle surface px-2">
+              {!q.noTax && <select aria-label="消費税区分" value={r.tax} onChange={(e) => update(i, { tax: e.target.value as TaxCategory })} className="h-10 flex-1 rounded-xl border border-subtle surface px-2">
                 <option value="">税区分</option>
                 {TAX_CATEGORIES.map((t) => (
                   <option key={t}>{t}</option>
                 ))}
-              </select>
+              </select>}
+              {q.noTax && <span className="flex-1" />}
               {rows.length > 2 && (
                 <button type="button" aria-label="この行を削除" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))} className="tap h-10 w-10 rounded-xl surface-2 text-muted">
                   ×
@@ -140,7 +141,7 @@ export function JournalView({ q, onAnswered, intervals, termName }: { q: Journal
                   <tr key={i} className="border-t border-subtle">
                     <td className="px-3 py-2">
                       <span className="text-muted">{e.line.side === "debit" ? "借" : "貸"}</span> {e.line.account}
-                      <span className="block text-xs text-muted">{e.line.tax}</span>
+                      {!q.noTax && <span className="block text-xs text-muted">{e.line.tax}</span>}
                     </td>
                     <td className="px-3 py-2 text-right tabular-nums">{yenFmt(e.line.amount)}</td>
                     <td className={`px-3 py-2 ${e.verdict === "ok" ? "text-emerald-600" : "text-red-600"}`}>{VERDICT[e.verdict]}</td>

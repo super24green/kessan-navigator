@@ -84,6 +84,21 @@ describe("仕訳問題の採点", () => {
     const r = gradeJournal(q, [{ side: "debit", account: "消耗品費", amount: 100, tax: "課税10%" }]);
     expect(r.balanced).toBe(false);
   });
+  it("消費税区分を問わない仕訳（簿記3級形式）は税区分を採点しない", () => {
+    const nq = { noTax: true, lines: [
+      { side: "debit" as const, account: "備品", amount: 150000, tax: "対象外" as const },
+      { side: "credit" as const, account: "未払金", amount: 150000, tax: "対象外" as const },
+    ] };
+    const r = gradeJournal(nq, [
+      { side: "debit", account: "備品", amount: 150000, tax: "課税10%" },
+      { side: "credit", account: "未払金", amount: 150000, tax: "対象外" },
+    ]);
+    expect(r.correct).toBe(true);
+    expect(gradeJournal({ lines: nq.lines }, [
+      { side: "debit", account: "備品", amount: 150000, tax: "課税10%" },
+      { side: "credit", account: "未払金", amount: 150000, tax: "対象外" },
+    ]).correct).toBe(false);
+  });
   it("自動採点を理解度に変換", () => {
     expect(autoGrade(false)).toBe(1);
     expect(autoGrade(true)).toBe(3);

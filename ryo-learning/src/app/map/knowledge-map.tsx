@@ -12,7 +12,7 @@ import { retrievability } from "@/lib/learning/scheduler";
 
 const W = 1200;
 const H = 900;
-const HUES: Record<CategoryId, number> = { nencho: 280, payroll: 250, bookkeeping: 210, monthly: 180, closing: 150, corporate: 30, consumption: 0, analysis: 320, economy: 100, lifeins: 60 };
+const HUES: Record<CategoryId, number> = { nencho: 280, payroll: 250, bookkeeping: 210, monthly: 180, closing: 150, corporate: 30, consumption: 0, analysis: 320, economy: 100, lifeins: 60, taxplan: 15, boki3: 230 };
 
 export function KnowledgeMap() {
   const { content } = useApp();
