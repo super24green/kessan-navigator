@@ -84,11 +84,11 @@ npm run dev                   # http://localhost:3000
 | Supabase サービスロール | `SUPABASE_SERVICE_ROLE_KEY` | アカウント削除・ニュース保存・通知送信・共有レート制限が使えない |
 | Anthropic API キー | `ANTHROPIC_API_KEY`（任意で `ANTHROPIC_MODEL`） | AI 機能は「未設定」と表示し、ボタンを無効化 |
 | VAPID 鍵 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | アプリ表示中の通知とカレンダー登録のみ |
-| Cron 秘密値 | `CRON_SECRET` | 定期処理（ニュース・通知・法改正チェック）が 401 で停止 |
+| Cron 秘密値 | `CRON_SECRET`（通知用に GitHub の Secrets にも `RYO_CRON_SECRET`・`RYO_SITE_URL`） | 定期処理（ニュース・通知・法改正チェック）が 401 で停止 |
 | 公開 URL | `NEXT_PUBLIC_SITE_URL` | ICS のリンクに現在のURLを使用 |
 | GitHub への push 権限 | — | このリポジトリへの push が 403 で拒否されています（後述） |
 
-**費用について**：Anthropic API（従量課金）、Vercel Pro（30分ごとの Cron に必要）、Supabase の有料プランは利用者の契約・承認が必要です。
+**費用について**：Anthropic API（従量課金）、Supabase の有料プランは利用者の契約・承認が必要です。
 このアプリは設定されるまで外部の有料 API を一切呼び出しません。AI の既定モデルは `claude-opus-5-5`、安全性分類による拒否時はサーバー側で既定のフォールバックモデルへ自動で切り替える設定（`server-side-fallback`）を有効にしています。
 
 ## テストと検証結果

@@ -1,7 +1,7 @@
 # 運用マニュアル
 
 ## 1. 日々の確認（5分）
-- Vercel の **Logs** で `cron.news` / `cron.notify` のエラー有無を確認。ログは JSON で、利用者IDはハッシュ値のみです。
+- Vercel の **Logs** で `cron.news` / `cron.notify` のエラー有無、GitHub の **Actions** で「ryo-learning-notify」の失敗有無を確認。ログは JSON で、利用者IDはハッシュ値のみです。
 - ニュースが取得できない日は、自動的に「練習用（架空）」記事が表示されます。続く場合はフィードURLの変更を疑い、`NEWS_FEEDS` を更新します。
 - `/api/health` で各設定が `true` か確認。
 
