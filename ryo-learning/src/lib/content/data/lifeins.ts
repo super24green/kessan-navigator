@@ -1,6 +1,7 @@
 import { makeCategory, S } from "../builders";
 import type { LegalSource } from "../types";
 import { extraQuestions, extraTerms } from "./lifeins-extra";
+import { courseQuestions, courseTerms } from "./lifeins-course";
 
 /**
  * 生命保険（生命保険募集人 一般課程試験 対策）。
@@ -532,6 +533,6 @@ const baseQuestions = [
   }),
 ];
 
-/** 一般課程テキストの単元に合わせた追加分（lifeins-extra.ts）を合わせて100問 */
-export const terms = [...baseTerms, ...extraTerms];
-export const questions = [...baseQuestions, ...extraQuestions];
+/** 一般課程テキストの単元に合わせた追加分（lifeins-extra.ts）を合わせて100問。さらに単元別コース分（lifeins-course.ts）で用語と一問一答・四択を拡充 */
+export const terms = [...baseTerms, ...extraTerms, ...courseTerms];
+export const questions = [...baseQuestions, ...extraQuestions, ...courseQuestions];
